@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAYMAX — مواقع وريلز ومتاجر رقمية بحلب</title>
+<meta name="description" content="BAYMAX: تصميم مواقع للعيادات والمحلات والصالات بحلب، فيديوهات وريلز تسويقية، ومتاجر رقمية. شوف شغل حقيقي حي وتواصل واتساب.">
+<style>
+/* Genjutsu thesis (UNVALIDATED, headless): الموقع نفسه عيّنة حيّة من الشغل —
+   كل حركة تثبت الخدمة: هيرو يتنفس، بطاقات تستجيب للمس، وخط تقدّم يقودك للواتساب.
+   Allowed patterns: توهج نيون، زجاج، شريط كلمات متحرك، خط تقدّم تمرير. */
+:root{
+  --bg:#05070d; --bg2:#0a0f1c; --ink:#eef4ff; --muted:#9fb0c9;
+  --cyan:#22d3ee; --violet:#8b5cf6; --wa:#25d366;
+  --card:rgba(255,255,255,.045); --line:rgba(148,197,255,.16);
+  --r:20px; --ease:cubic-bezier(.2,0,0,1); --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;overflow-x:hidden;line-height:1.75}
+::selection{background:var(--cyan);color:#04222b}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+#progress{position:fixed;top:0;right:0;height:3px;width:100%;z-index:60;transform-origin:right;transform:scaleX(0);
+  background:linear-gradient(to left,var(--cyan),var(--violet))}
+header{position:fixed;top:14px;right:14px;left:14px;z-index:50;display:flex;justify-content:space-between;align-items:center;
+  padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(8,12,24,.62);backdrop-filter:blur(14px)}
+.logo{font-weight:900;letter-spacing:.14em;font-size:1.05rem}
+.logo b{color:var(--cyan)}
+nav{display:flex;gap:18px;font-size:.92rem;color:var(--muted)}
+nav a{transition:color .15s var(--ease)} nav a:hover{color:var(--ink)}
+@media(max-width:640px){nav{display:none}}
+.btn{display:inline-flex;align-items:center;gap:9px;background:var(--wa);color:#06280f;font-weight:800;
+  padding:13px 26px;border-radius:999px;border:0;cursor:pointer;font-size:1rem;
+  transition:transform .18s var(--spring),box-shadow .18s var(--ease);box-shadow:0 0 0 rgba(37,211,102,0)}
+.btn:hover{box-shadow:0 10px 34px rgba(37,211,102,.35)}
+.btn:active{transform:scale(.96)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:var(--cyan);box-shadow:0 10px 30px rgba(34,211,238,.18)}
+header .btn{padding:8px 18px;font-size:.92rem}
+/* HERO */
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding:130px 22px 70px;overflow:hidden}
+.aurora{position:absolute;inset:-20%;pointer-events:none;filter:blur(60px);opacity:.85}
+.aurora i{position:absolute;border-radius:50%;will-change:transform}
+.aurora i:nth-child(1){width:52vmax;height:52vmax;top:-14%;left:-12%;background:radial-gradient(circle,#0e7490,transparent 65%);animation:drift1 16s ease-in-out infinite alternate}
+.aurora i:nth-child(2){width:44vmax;height:44vmax;bottom:-18%;right:-10%;background:radial-gradient(circle,#5b21b6,transparent 65%);animation:drift2 20s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(9vmax,6vmax) scale(1.15)}}
+@keyframes drift2{to{transform:translate(-8vmax,-7vmax) scale(1.1)}}
+.grid-bg{position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background:linear-gradient(rgba(148,197,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,197,255,.05) 1px,transparent 1px);
+  background-size:54px 54px;mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
+.hero-in{position:relative;max-width:980px;margin:0 auto;text-align:center;width:100%}
+.eyebrow{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:5px 16px;color:var(--cyan);
+  font-size:.88rem;font-weight:700;background:rgba(34,211,238,.07)}
+h1{font-size:clamp(2.5rem,8.5vw,5.2rem);line-height:1.18;font-weight:900;margin:22px 0 8px}
+h1 .w{display:inline-block;opacity:0;transform:translateY(34px) rotate(1.5deg);animation:rise .7s var(--ease) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+.grad,.grad .w{background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{color:var(--muted);font-size:clamp(1.05rem,3vw,1.3rem);max-width:640px;margin:14px auto 30px;
+  opacity:0;animation:rise .7s var(--ease) .55s forwards}
+.cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;opacity:0;animation:rise .7s var(--ease) .7s forwards}
+.scroll-hint{margin-top:56px;color:var(--muted);font-size:.85rem;opacity:0;animation:rise .7s var(--ease) 1s forwards}
+.scroll-hint span{display:block;width:22px;height:36px;border:2px solid var(--line);border-radius:12px;margin:0 auto 8px;position:relative}
+.scroll-hint span::after{content:"";position:absolute;top:6px;right:50%;width:5px;height:8px;margin-right:-2.5px;border-radius:3px;
+  background:var(--cyan);animation:drop 1.8s ease-in-out infinite}
+@keyframes drop{0%{transform:translateY(0);opacity:1}70%{transform:translateY(13px);opacity:0}100%{opacity:0}}
+/* MARQUEE */
+.marquee{border-block:1px solid var(--line);background:var(--bg2);overflow:hidden;padding:14px 0;direction:ltr}
+.marquee .track{display:flex;gap:0;width:max-content;animation:slide 26s linear infinite}
+.marquee:hover .track{animation-play-state:paused}
+.marquee span{padding:0 22px;font-weight:800;color:var(--muted);white-space:nowrap}
+.marquee b{color:var(--cyan)}
+@keyframes slide{to{transform:translateX(-50%)}}
+section{max-width:1100px;margin:0 auto;padding:88px 22px 10px}
+.kicker{color:var(--cyan);font-weight:800;font-size:.9rem;letter-spacing:.06em}
+h2{font-size:clamp(1.8rem,5vw,2.7rem);font-weight:900;line-height:1.3;margin:8px 0 12px}
+.sub{color:var(--muted);max-width:620px;margin-bottom:36px}
+.reveal{opacity:0;transform:translateY(36px);transition:opacity .65s var(--ease),transform .65s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.reveal[data-d="1"]{transition-delay:.09s}.reveal[data-d="2"]{transition-delay:.18s}.reveal[data-d="3"]{transition-delay:.27s}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px 24px;
+  overflow:hidden;transition:transform .25s var(--ease),border-color .25s var(--ease);will-change:transform}
+.card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .3s;
+  background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(34,211,238,.16),transparent 65%)}
+.card:hover{border-color:rgba(34,211,238,.5)}
+.card:hover::before{opacity:1}
+.card .ico{font-size:2rem;display:block;margin-bottom:12px;transition:transform .3s var(--spring)}
+.card:hover .ico{transform:translateY(-5px) scale(1.12) rotate(-4deg)}
+.card h3{font-size:1.25rem;margin-bottom:8px}
+.card p{color:var(--muted);font-size:.98rem}
+.card ul{list-style:none;margin-top:14px;color:var(--muted);font-size:.93rem}
+.card li{padding:3px 0}
+.card li::before{content:"◆ ";color:var(--cyan);font-size:.7rem}
+/* WORK */
+.work{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.work a.card{display:block}
+.work .tag{display:inline-block;font-size:.78rem;font-weight:800;color:#04222b;background:var(--cyan);
+  border-radius:999px;padding:2px 12px;margin-bottom:14px}
+.work .domain{direction:ltr;text-align:left;color:var(--cyan);font-family:ui-monospace,Consolas,monospace;font-size:.86rem;margin-top:14px;word-break:break-all}
+.work .go{margin-top:10px;font-weight:800;font-size:.95rem}
+.work .go i{font-style:normal;display:inline-block;transition:transform .25s var(--spring)}
+.work a:hover .go i{transform:translateX(-6px)}
+/* PROCESS */
+.steps{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px 22px}
+.step .n{font-size:2.4rem;font-weight:900;color:transparent;-webkit-text-stroke:1.5px var(--cyan);line-height:1}
+.step h3{margin:12px 0 6px;font-size:1.12rem}
+.step p{color:var(--muted);font-size:.95rem}
+/* CTA */
+.cta-final{margin:88px auto 0;max-width:1100px;padding:0 22px 90px}
+.cta-box{position:relative;text-align:center;border:1px solid var(--line);border-radius:28px;padding:58px 26px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(34,211,238,.1),rgba(139,92,246,.1))}
+.cta-box h2{margin-bottom:10px}
+.cta-box p{color:var(--muted);margin-bottom:28px}
+footer{border-top:1px solid var(--line);padding:28px 22px;text-align:center;color:var(--muted);font-size:.92rem}
+footer .logo{color:var(--ink)}
+.float-wa{position:fixed;bottom:20px;left:20px;z-index:50;width:58px;height:58px;border-radius:50%;background:var(--wa);
+  display:grid;place-items:center;font-size:1.6rem;box-shadow:0 12px 30px rgba(37,211,102,.4);
+  transition:transform .2s var(--spring)}
+.float-wa:hover{transform:scale(1.1) rotate(6deg)}
+.float-wa:active{transform:scale(.93)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .reveal,h1 .w,.hero p.lead,.cta-row,.scroll-hint{opacity:1;transform:none}
+  .marquee .track{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="progress" aria-hidden="true"></div>
+<header>
+  <a class="logo" href="#top">BAY<b>MAX</b></a>
+  <nav>
+    <a href="#services">الخدمات</a><a href="#work">الشغل الحي</a><a href="#process">طريقة العمل</a>
+  </nav>
+  <a class="btn" href="https://wa.me/963933942980?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A8%D8%AF%D9%8A%20%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%B1%20%D8%B9%D9%86%20%D9%85%D9%88%D9%82%D8%B9" target="_blank" rel="noopener">واتساب</a>
+</header>
+
+<main id="top">
+<div class="hero">
+  <div class="aurora" aria-hidden="true"><i></i><i></i></div>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <div class="hero-in">
+    <span class="eyebrow">تصميم رقمي من حلب 🇸🇾</span>
+    <h1 id="headline">منحوّل شغلك لموقع <span class="grad">بيبيع عنك</span> وانت نايم</h1>
+    <p class="lead">مواقع للعيادات والمحلات والصالات، ريلز تسويقية بتوقف الإصبع، ومتاجر رقمية جاهزة للبيع — شغل حقيقي حيّ بتقدر تفتحه وتشوفه هلأ، مو وعود.</p>
+    <div class="cta-row">
+      <a class="btn magnetic" href="https://wa.me/963933942980?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A8%D8%AF%D9%8A%20%D9%85%D9%88%D9%82%D8%B9%20%D9%84%D8%B4%D8%BA%D9%84%D9%8A" target="_blank" rel="noopener">💬 احكي معنا واتساب</a>
+      <a class="btn ghost magnetic" href="#work">شوف الشغل الحي ↓</a>
+    </div>
+    <div class="scroll-hint"><span aria-hidden="true"></span>مرّر لتحت</div>
+  </div>
+</div>
+
+<div class="marquee" aria-hidden="true"><div class="track" id="track"></div></div>
+
+<section id="services">
+  <div class="kicker reveal">الخدمات</div>
+  <h2 class="reveal">تلات شغلات منعملها <span class="grad">منيح</span></h2>
+  <p class="sub reveal">بلا حشو وبلا باقات وهمية. كل خدمة إلها مثال حي تحت.</p>
+  <div class="cards">
+    <article class="card tilt reveal">
+      <span class="ico">🌐</span><h3>مواقع أعمال محلية</h3>
+      <p>موقع سريع عربي لعيادتك أو محلك أو صالتك، بيظهر بغوغل وبيحوّل الزائر لرسالة واتساب.</p>
+      <ul><li>حجز واستفسار واتساب بضغطة</li><li>خريطة وأوقات وخدمات واضحة</li><li>دومين رسمي باسمك</li></ul>
+    </article>
+    <article class="card tilt reveal" data-d="1">
+      <span class="ico">🎬</span><h3>ريلز وفيديوهات تسويقية</h3>
+      <p>ريلز قصيرة احترافية لمنتجك أو خدمتك: هوك بأول ثانيتين، كابشن عربي، ودعوة واضحة للشراء.</p>
+      <ul><li>فيديو 3D وخلفيات متحركة</li><li>صور منتجات بمستوى الاستوديو</li><li>جاهز للنشر على إنستغرام</li></ul>
+    </article>
+    <article class="card tilt reveal" data-d="2">
+      <span class="ico">🛒</span><h3>متاجر رقمية</h3>
+      <p>متجرك الخاص لبيع الخدمات والاشتراكات، مع لوحة تحكم ودفع محلي يناسب زبائنك بسوريا.</p>
+      <ul><li>تسجيل دخول ولوحة أدمن</li><li>دفع شام كاش وكازاواليت</li><li>تأكيد طلبات بلقطة شاشة</li></ul>
+    </article>
+  </div>
+</section>
+
+<section id="work">
+  <div class="kicker reveal">أدلة، مو كلام</div>
+  <h2 class="reveal">شغل <span class="grad">حيّ</span> افتحه بنفسك</h2>
+  <p class="sub reveal">هي مواقع حقيقية منشورة وشغالة هلأ. اضغط أي بطاقة وافتح الموقع.</p>
+  <div class="work">
+    <a class="card tilt reveal" href="https://drabdulkarimdental.com" target="_blank" rel="noopener">
+      <span class="tag">عيادة أسنان · دومين رسمي</span>
+      <h3>عيادة الدكتور عبد الكريم بلال</h3>
+      <p>موقع عيادة بحلب الفرقان مع حجز واتساب وخريطة وظهور بغوغل وخرائطه.</p>
+      <div class="domain">drabdulkarimdental.com</div>
+      <div class="go">افتح الموقع <i>←</i></div>
+    </a>
+    <a class="card tilt reveal" data-d="1" href="https://ahhmadali.github.io/hulk-gym-aleppo/" target="_blank" rel="noopener">
+      <span class="tag">صالة رياضية · فيديو 3D</span>
+      <h3>Hulk Gym — حلب</h3>
+      <p>هيرو بخلفية 3D متحركة صُنعت ببلندر، أوقات دوام ميكس/سيدات/رجال وحجز واتساب.</p>
+      <div class="domain">ahhmadali.github.io/hulk-gym-aleppo</div>
+      <div class="go">افتح الموقع <i>←</i></div>
+    </a>
+    <a class="card tilt reveal" data-d="2" href="https://ahhmadali.github.io/infinity-dental-aleppo/" target="_blank" rel="noopener">
+      <span class="tag">مركز أسنان · 3 فروع</span>
+      <h3>مركز إنفنتي لطب الأسنان</h3>
+      <p>موقع مركز بثلاثة فروع (سرمدا، الدانا، حلب) مع اختيار الفرع عند الحجز.</p>
+      <div class="domain">ahhmadali.github.io/infinity-dental-aleppo</div>
+      <div class="go">افتح الموقع <i>←</i></div>
+    </a>
+    <a class="card tilt reveal" data-d="3" href="https://ahhmadali.github.io/glow-medical-aleppo/" target="_blank" rel="noopener">
+      <span class="tag">مركز تجميل · الفرقان</span>
+      <h3>Glow Medical Center</h3>
+      <p>موقع مركز عناية وتجميل بالفرقان: خدمات وحجز واتساب وخريطة بموقع المركز.</p>
+      <div class="domain">ahhmadali.github.io/glow-medical-aleppo</div>
+      <div class="go">افتح الموقع <i>←</i></div>
+    </a>
+  </div>
+</section>
+
+<section id="process">
+  <div class="kicker reveal">طريقة العمل</div>
+  <h2 class="reveal">من الفكرة للرابط <span class="grad">بأربع خطوات</span></h2>
+  <p class="sub reveal">بتشوف نسخة تجريبية قبل أي التزام، وبتعدّل على ذوقك.</p>
+  <div class="steps">
+    <div class="step reveal"><div class="n">01</div><h3>منحكي واتساب</h3><p>بتخبرنا عن شغلك وشو بدك الموقع يحققلك.</p></div>
+    <div class="step reveal" data-d="1"><div class="n">02</div><h3>نسخة تجريبية</h3><p>منبني ديمو ببياناتك الحقيقية وبتشوفه على موبايلك.</p></div>
+    <div class="step reveal" data-d="2"><div class="n">03</div><h3>تعديلاتك</h3><p>ألوان، صور، نصوص — منعدّل لحد ما يعجبك.</p></div>
+    <div class="step reveal" data-d="3"><div class="n">04</div><h3>نشر رسمي</h3><p>دومين باسمك والموقع حيّ، جاهز تستقبل زبائن.</p></div>
+  </div>
+</section>
+
+<div class="cta-final">
+  <div class="cta-box reveal">
+    <h2>جاهز موقعك يشتغل عنك؟</h2>
+    <p>رسالة وحدة واتساب بتكفي لنبلّش. النسخة التجريبية أولاً، والقرار إلك.</p>
+    <a class="btn magnetic" href="https://wa.me/963933942980?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A8%D8%AF%D9%8A%20%D9%86%D8%B3%D8%AE%D8%A9%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%D8%A9%20%D9%84%D9%85%D9%88%D9%82%D8%B9%D9%8A" target="_blank" rel="noopener">💬 ابدأ على واتساب</a>
+  </div>
+</div>
+</main>
+
+<footer>
+  <span class="logo">BAY<b style="color:var(--cyan)">MAX</b></span> — تصميم رقمي من حلب ·
+  <a href="https://wa.me/963933942980" target="_blank" rel="noopener" dir="ltr">+963 933 942 980</a>
+</footer>
+<a class="float-wa" href="https://wa.me/963933942980" target="_blank" rel="noopener" aria-label="تواصل واتساب">💬</a>
+
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fine = matchMedia('(pointer: fine)').matches;
+
+/* تقسيم العنوان لكلمات تظهر تباعاً */
+const h = document.getElementById('headline');
+if (!reduced) {
+  const walk = node => {
+    [...node.childNodes].forEach(n => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach(part => {
+          if (!part.trim()) { frag.append(part); return; }
+          const s = document.createElement('span'); s.className = 'w'; s.textContent = part; frag.append(s);
+        });
+        n.replaceWith(frag);
+      } else walk(n);
+    });
+  };
+  walk(h);
+  h.querySelectorAll('.w').forEach((w, i) => w.style.animationDelay = (i * 90) + 'ms');
+} else {
+  h.querySelectorAll('.w').forEach(w => { w.style.opacity = 1; w.style.transform = 'none'; });
+}
+
+/* شريط الكلمات */
+const words = ['مواقع عيادات','ريلز تسويقية','متاجر رقمية','فيديو 3D','صور منتجات','حجز واتساب','ظهور بغوغل'];
+const seq = words.map(w => `<span>${w} <b>◆</b></span>`).join('');
+document.getElementById('track').innerHTML = seq + seq;
+
+/* ظهور عند التمرير */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}), { threshold: .15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* خط تقدّم التمرير */
+const bar = document.getElementById('progress');
+let ticking = false;
+addEventListener('scroll', () => {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    ticking = false;
+  });
+}, { passive: true });
+
+/* إضاءة تتبع المؤشر + ميلان فيزيائي للبطاقات (مؤشر دقيق فقط) */
+if (fine && !reduced) {
+  document.querySelectorAll('.tilt').forEach(card => {
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--mx', (x * 100) + '%');
+      card.style.setProperty('--my', (y * 100) + '%');
+      card.style.transform = `perspective(800px) rotateX(${(0.5 - y) * 7}deg) rotateY(${(x - 0.5) * 7}deg) translateY(-4px)`;
+    });
+    card.addEventListener('pointerleave', () => card.style.transform = '');
+  });
+  /* أزرار مغناطيسية */
+  document.querySelectorAll('.magnetic').forEach(btn => {
+    btn.addEventListener('pointermove', e => {
+      const r = btn.getBoundingClientRect();
+      btn.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px, ${(e.clientY - r.top - r.height / 2) * .28}px)`;
+    });
+    btn.addEventListener('pointerleave', () => btn.style.transform = '');
+  });
+}
+</script>
+</body>
+</html>
