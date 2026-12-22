@@ -1,4 +1,4 @@
-import { sqliteTable, integer, text, real, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, integer, text, real, primaryKey, unique } from "drizzle-orm/sqlite-core";
 
 export const doctors = sqliteTable("Doctor", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -31,12 +31,17 @@ export const patients = sqliteTable("Patient", {
   notes: text("notes"),
 });
 
-export const slots = sqliteTable("Slot", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  doctorId: integer("doctorId").notNull().references(() => doctors.id),
-  dateTime: integer("dateTime", { mode: "timestamp" }).notNull().unique(),
-  booked: integer("booked", { mode: "boolean" }).notNull().default(false),
-});
+export const slots = sqliteTable(
+  "Slot",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    doctorId: integer("doctorId").notNull().references(() => doctors.id),
+    dateTime: integer("dateTime", { mode: "timestamp" }).notNull(),
+    booked: integer("booked", { mode: "boolean" }).notNull().default(false),
+  },
+  // الوقت فريد لكل طبيب لحالو، حتى يقدر طبيبين يتشاركوا نفس الوقت
+  (t) => [unique("Slot_doctorId_dateTime_unique").on(t.doctorId, t.dateTime)]
+);
 
 export const appointments = sqliteTable("Appointment", {
   id: integer("id").primaryKey({ autoIncrement: true }),

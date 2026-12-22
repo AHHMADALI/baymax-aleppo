@@ -2,11 +2,14 @@ import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, patients as patientsT, appointments as appointmentsT } from "@/lib/schema";
 import { asc, count, eq } from "drizzle-orm";
+import { markNoShows } from "@/lib/no-show";
+import { damascusToday, damascusDayRange, formatDamascusTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardHome() {
   await ensureDb();
+  await markNoShows();
   const [[{ value: patients }], [{ value: doctors }], [{ value: services }], [{ value: totalAppt }], apptRows] = await Promise.all([
     db.select({ value: count() }).from(patientsT),
     db.select({ value: count() }).from(doctorsT),
@@ -37,13 +40,14 @@ export default async function DashboardHome() {
   const confirmed = appointments.filter((a) => a.status === "confirmed").length;
   const cancelled = appointments.filter((a) => a.status === "cancelled").length;
   const done = appointments.filter((a) => a.status === "done").length;
+  const noShow = appointments.filter((a) => a.status === "no-show").length;
   const channels = ["chatbot", "telegram", "whatsapp", "dashboard"].map((c) => ({
     c, n: appointments.filter((a) => a.channel === c).length,
   }));
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
-  const todayAppts = appointments.filter((a) => a.dateTime >= today && a.dateTime < tomorrow && a.status === "confirmed");
+  const range = damascusDayRange(damascusToday());
+  const todayAppts = appointments.filter((a) => a.dateTime >= range.start && a.dateTime <= range.end
+    && (a.status === "confirmed" || a.status === "no-show"));
 
   const stats = [
     { label: "المرضى", value: patients, icon: "🧑‍🤝‍🧑" },
@@ -87,7 +91,7 @@ export default async function DashboardHome() {
         <div className="card">
           <h2 className="font-bold mb-6">حالة الحجوزات</h2>
           <div className="space-y-3 mb-8">
-            {[["مؤكدة", confirmed, "bg-green-500"], ["منتهية", done, "bg-blue-500"], ["ملغاة", cancelled, "bg-red-400"]].map(([label, n, color]) => (
+            {[["مؤكدة", confirmed, "bg-green-500"], ["منتهية", done, "bg-blue-500"], ["عدم الحضور", noShow, "bg-red-600"], ["ملغاة", cancelled, "bg-red-400"]].map(([label, n, color]) => (
               <div key={label as string}>
                 <div className="flex justify-between text-sm mb-1"><span>{label}</span><span className="font-bold">{n}</span></div>
                 <div className="h-2 bg-gray-100 rounded-full">
@@ -122,13 +126,15 @@ export default async function DashboardHome() {
               <tr><td colSpan={6} className="p-6 text-center text-gray-400">لا توجد مواعيد اليوم 🎉</td></tr>
             )}
             {todayAppts.map((a) => (
-              <tr key={a.id} className="border-b last:border-0">
+              <tr key={a.id} className={`border-b last:border-0 ${a.status === "no-show" ? "bg-red-50 text-red-800" : ""}`}>
                 <td className="p-3">{a.id}</td>
                 <td className="p-3">{a.patient.name}</td>
                 <td className="p-3">د. {a.doctor.name}</td>
                 <td className="p-3">{a.service.name}</td>
-                <td className="p-3 font-bold">{a.dateTime.toTimeString().slice(0, 5)}</td>
-                <td className="p-3"><span className="bg-teal-100 text-teal-800 px-2 py-1 rounded-full text-xs">{a.channel}</span></td>
+                <td className="p-3 font-bold">{formatDamascusTime(a.dateTime)}</td>
+                <td className="p-3">{a.status === "no-show"
+                    ? <span className="bg-red-600 text-white font-bold px-2 py-1 rounded-full text-xs">عدم الحضور</span>
+                    : <span className="bg-teal-100 text-teal-800 px-2 py-1 rounded-full text-xs">{a.channel}</span>}</td>
               </tr>
             ))}
           </tbody>

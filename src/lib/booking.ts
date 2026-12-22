@@ -2,6 +2,8 @@ import { ensureDb } from "./ensure-db";
 import { db } from "./db";
 import { doctors, services, patients, slots, appointments, doctorServices } from "./schema";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { normalizeSyrianPhone, validateName, parseDate, ValidationError, SYRIAN_PHONE_MSG } from "./validate";
+import { damascusToUtc, damascusDayRange, damascusToday, formatDamascusTime, formatDamascusDateTime } from "./time";
 
 /* ============================================================
    محرك الحجز الموحّد — يستخدمه الشات بوت + تلغرام + واتساب + الداش بورد
@@ -21,12 +23,29 @@ export interface Session {
   phone?: string;
 }
 
-const sessions = new Map<string, Session>(); // key: `${channel}:${userId}`
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const MAX_SESSIONS = 5000;
+const sessions = new Map<string, { s: Session; expiresAt: number }>();
 
 export function getSession(key: string): Session {
-  return sessions.get(key) ?? { step: "SERVICE" };
+  const entry = sessions.get(key);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    sessions.delete(key);
+    return { step: "SERVICE" };
+  }
+  return entry.s;
 }
-export function setSession(key: string, s: Session) { sessions.set(key, s); }
+export function setSession(key: string, s: Session) {
+  if (sessions.size >= MAX_SESSIONS && !sessions.has(key)) {
+    const now = Date.now();
+    for (const [k, v] of sessions) if (v.expiresAt <= now) sessions.delete(k);
+    if (sessions.size >= MAX_SESSIONS) {
+      const oldest = sessions.keys().next().value;
+      if (oldest) sessions.delete(oldest);
+    }
+  }
+  sessions.set(key, { s, expiresAt: Date.now() + SESSION_TTL_MS });
+}
 export function clearSession(key: string) { sessions.delete(key); }
 
 /* ---------- أدوات مساعدة ---------- */
@@ -51,18 +70,21 @@ export async function listDoctors(serviceId?: number) {
   return result;
 }
 export async function availableSlots(doctorId: number, date: string) {
-  const start = new Date(`${date}T00:00:00`);
-  const end = new Date(`${date}T23:59:59`);
+  parseDate(date, "التاريخ");
+  const range = damascusDayRange(date);
+  const start = new Date(Math.max(range.start.getTime(), Date.now()));
+  const end = range.end;
   return db.select().from(slots)
     .where(and(eq(slots.doctorId, doctorId), eq(slots.booked, false),
       gte(slots.dateTime, start), lte(slots.dateTime, end)))
     .orderBy(asc(slots.dateTime));
 }
 export async function findOrCreatePatient(name: string, phone: string) {
-  const [existing] = await db.select().from(patients).where(eq(patients.phone, phone));
-  if (existing) return existing;
-  const [created] = await db.insert(patients).values({ name, phone }).returning();
-  return created;
+  const cleanName = validateName(name, "اسم المريض");
+  const normalized = normalizeSyrianPhone(phone);
+  const [patient] = await db.insert(patients).values({ name: cleanName, phone: normalized })
+    .onConflictDoUpdate({ target: patients.phone, set: { name: cleanName } }).returning();
+  return patient;
 }
 async function getDoctorOrThrow(id: number) {
   const [doctor] = await db.select().from(doctors).where(eq(doctors.id, id));
@@ -78,17 +100,30 @@ async function getServiceOrThrow(id: number) {
 /* ---------- إتمام الحجز ---------- */
 export async function confirmAppointment(s: Session, channel: Channel) {
   if (!s.serviceId || !s.doctorId || !s.date || !s.time || !s.name || !s.phone)
-    throw new Error("Incomplete session");
-  const patient = await findOrCreatePatient(s.name, s.phone);
-  const dateTime = new Date(`${s.date}T${s.time}:00`);
-  const [slot] = await db.select().from(slots)
-    .where(and(eq(slots.doctorId, s.doctorId), eq(slots.dateTime, dateTime), eq(slots.booked, false)));
-  if (!slot) throw new Error("Slot no longer available");
-  await db.update(slots).set({ booked: true }).where(eq(slots.id, slot.id));
+    throw new ValidationError("بيانات الحجز ناقصة، ابدأ من جديد.");
+  const name = validateName(s.name, "اسم المريض");
+  const phone = normalizeSyrianPhone(s.phone);
+  const { date: day } = parseDate(s.date, "التاريخ");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.time)) throw new ValidationError("الوقت غير صحيح.");
+  const dateTime = damascusToUtc(s.date, s.time);
+  void day;
+  if (dateTime.getTime() <= Date.now()) throw new ValidationError("هذا الموعد مضى، اختر وقتاً قادماً.");
   const [doctor, service] = await Promise.all([
     getDoctorOrThrow(s.doctorId),
     getServiceOrThrow(s.serviceId),
   ]);
+  const [offers] = await db.select().from(doctorServices)
+    .where(and(eq(doctorServices.doctorId, s.doctorId), eq(doctorServices.serviceId, s.serviceId)));
+  if (!offers) throw new ValidationError("هذا الطبيب لا يقدّم هذه الخدمة.");
+  const patient = await findOrCreatePatient(name, phone);
+  // قفل الوقت ذرياً: تحديث مشروط بأنه ما يزال متاحاً
+  const [slotRow] = await db.select().from(slots)
+    .where(and(eq(slots.doctorId, s.doctorId), eq(slots.dateTime, dateTime)));
+  if (!slotRow) throw new ValidationError("هذا الوقت غير متاح.");
+  const claimed = await db.update(slots).set({ booked: true })
+    .where(and(eq(slots.id, slotRow.id), eq(slots.booked, false))).returning();
+  if (!claimed.length) throw new ValidationError("هذا الوقت حُجز للتو، اختر وقتاً آخر.");
+  const slot = claimed[0];
   const [appt] = await db.insert(appointments).values({
     patientId: patient.id, doctorId: doctor.id, serviceId: service.id,
     slotId: slot.id, dateTime, channel,
@@ -99,7 +134,8 @@ export async function confirmAppointment(s: Session, channel: Channel) {
 /* ---------- محرك المحادثة: يستقبل رسالة المستخدم ويعيد رد البوت ---------- */
 export async function handleMessage(channel: Channel, userId: string, text: string): Promise<string> {
   await ensureDb();
-  const key = `${channel}:${userId}`;
+  if (typeof text !== "string" || text.length > 500) return "رسالة طويلة جداً، اختصرها لو سمحت.";
+  const key = `${channel}:${String(userId).slice(0, 64)}`;
   const s = getSession(key);
   const t = text.trim();
 
@@ -124,7 +160,7 @@ export async function handleMessage(channel: Channel, userId: string, text: stri
   switch (s.step) {
     case "SERVICE": {
       const services = await listServices();
-      const idx = parseInt(t, 10) - 1;
+      const idx = /^\d{1,3}$/.test(t) ? parseInt(t, 10) - 1 : -1;
       if (isNaN(idx) || !services[idx])
         return "رقم غير صحيح. أرسل رقم الخدمة من القائمة، أو /start للبدء.";
       const doctors = await listDoctors(services[idx].id);
@@ -134,32 +170,43 @@ export async function handleMessage(channel: Channel, userId: string, text: stri
     }
     case "DOCTOR": {
       const doctors = await listDoctors(s.serviceId);
-      const idx = parseInt(t, 10) - 1;
+      const idx = /^\d{1,3}$/.test(t) ? parseInt(t, 10) - 1 : -1;
       if (isNaN(idx) || !doctors[idx]) return "رقم غير صحيح، أعد المحاولة.";
       setSession(key, { ...s, step: "DATE", doctorId: doctors[idx].id });
       return "أرسل تاريخ الموعد بصيغة YYYY-MM-DD (مثال: 2026-12-25):";
     }
     case "DATE": {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return "صيغة التاريخ غير صحيحة. مثال: 2026-12-25";
+      let parsed: { date: Date };
+      try { parsed = parseDate(t, "التاريخ"); }
+      catch { return "صيغة التاريخ غير صحيحة. مثال: 2026-12-25"; }
+      if (t < damascusToday()) return "لا يمكن الحجز بتاريخ مضى. أرسل تاريخاً قادماً:";
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      if (parsed.date.getTime() > today.getTime() + 90 * 86400000)
+        return "الحجز متاح لثلاثة أشهر قادمة فقط. أرسل تاريخاً أقرب:";
       const slots = await availableSlots(s.doctorId!, t);
       if (!slots.length) return "لا توجد أوقات متاحة في هذا التاريخ. أرسل تاريخاً آخر:";
       setSession(key, { ...s, step: "TIME", date: t });
-      return ["الأوقات المتاحة:", ...slots.map((sl, i) => `${i + 1}. ${sl.dateTime.toTimeString().slice(0, 5)}`) , "", "أرسل رقم الوقت."].join("\n");
+      return ["الأوقات المتاحة:", ...slots.map((sl, i) => `${i + 1}. ${formatDamascusTime(sl.dateTime)}`) , "", "أرسل رقم الوقت."].join("\n");
     }
     case "TIME": {
       const slots = await availableSlots(s.doctorId!, s.date!);
-      const idx = parseInt(t, 10) - 1;
+      const idx = /^\d{1,3}$/.test(t) ? parseInt(t, 10) - 1 : -1;
       if (isNaN(idx) || !slots[idx]) return "رقم غير صحيح، أعد المحاولة.";
-      setSession(key, { ...s, step: "NAME", time: slots[idx].dateTime.toTimeString().slice(0, 5) });
+      setSession(key, { ...s, step: "NAME", time: formatDamascusTime(slots[idx].dateTime) });
       return "ما الاسم الكامل للمريض؟";
     }
     case "NAME": {
-      setSession(key, { ...s, step: "PHONE", name: t });
-      return "أرسل رقم هاتف المريض (مع رمز الدولة، مثال: +9639XXXXXXXX):";
+      let name: string;
+      try { name = validateName(t, "اسم المريض"); }
+      catch (e) { return e instanceof ValidationError ? e.message : "الاسم غير صحيح، أعد المحاولة."; }
+      setSession(key, { ...s, step: "PHONE", name });
+      return "أرسل رقم هاتف المريض السوري بصيغة 09xxxxxxxx أو +9639xxxxxxxx:";
     }
     case "PHONE": {
-      if (!/^\+?\d{7,15}$/.test(t.replace(/\s/g, ""))) return "رقم الهاتف غير صحيح، أعد المحاولة.";
-      setSession(key, { ...s, step: "CONFIRM", phone: t });
+      let phone: string;
+      try { phone = normalizeSyrianPhone(t); }
+      catch { return SYRIAN_PHONE_MSG; }
+      setSession(key, { ...s, step: "CONFIRM", phone });
       const [sv, doc] = await Promise.all([
         getServiceOrThrow(s.serviceId!),
         getDoctorOrThrow(s.doctorId!),
@@ -183,7 +230,7 @@ export async function handleMessage(channel: Channel, userId: string, text: stri
           "تم الحجز بنجاح ✅",
           `رقم الحجز: #${appt.id}`,
           `د. ${appt.doctor.name} — ${appt.service.name}`,
-          `الموعد: ${appt.dateTime.toLocaleString("ar")}`,
+          `الموعد: ${formatDamascusDateTime(appt.dateTime)}`,
           "",
           "نراك في الموعد. أرسل /start لحجز موعد آخر.",
         ].join("\n");

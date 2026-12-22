@@ -16,8 +16,7 @@ async function main() {
     { doctorId: d2.id, serviceId: s1.id },
   ]);
   // توليد مواعيد للأيام الثلاثة القادمة (10:00 - 14:00 كل 30 دقيقة)
-  // ملاحظة: dateTime فريد عالمياً كما في مخطط Prisma الأصلي،
-  // فالطبيب الثاني يتجاوز الأوقات المحجوزة للأول بـ onConflictDoNothing
+  // الوقت فريد لكل طبيب لحالو، فكل طبيب بياخد أوقاتو كاملة
   for (const doc of [d1, d2]) {
     for (let d = 1; d <= 3; d++) {
       const day = new Date(); day.setDate(day.getDate() + d);

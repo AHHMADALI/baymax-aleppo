@@ -1,7 +1,11 @@
 import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, patients as patientsT, appointments as appointmentsT } from "@/lib/schema";
-import { and, count, desc, eq, like, or } from "drizzle-orm";
+import { and, count, desc, eq, or, sql } from "drizzle-orm";
+import Flash from "@/components/Flash";
+import { escapeLike } from "@/lib/validate";
+import { markNoShows } from "@/lib/no-show";
+import { damascusToday, formatDamascusDateTime } from "@/lib/time";
 import { bookManual, setAppointmentStatus } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +16,21 @@ const CHANNEL_AR: Record<string, string> = { chatbot: "شات بوت", telegram:
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: { q?: string; status?: string; doctor?: string; page?: string };
+  searchParams: { q?: string; status?: string; doctor?: string; page?: string; error?: string; ok?: string };
 }) {
   await ensureDb();
-  const page = Math.max(1, Number(searchParams.page || 1));
+  await markNoShows();
+  const page = /^\d{1,6}$/.test(searchParams.page ?? "") ? Math.min(10000, Math.max(1, Number(searchParams.page))) : 1;
+  const status = ["confirmed", "done", "cancelled", "no-show"].includes(searchParams.status ?? "")
+    ? searchParams.status! : "";
+  const doctorFilter = /^\d{1,10}$/.test(searchParams.doctor ?? "") ? Number(searchParams.doctor) : 0;
+  const q = (searchParams.q ?? "").slice(0, 100);
   const conditions = [
-    ...(searchParams.status ? [eq(appointmentsT.status, searchParams.status)] : []),
-    ...(searchParams.doctor ? [eq(appointmentsT.doctorId, Number(searchParams.doctor))] : []),
-    ...(searchParams.q
-      ? [or(like(patientsT.name, `%${searchParams.q}%`), like(patientsT.phone, `%${searchParams.q}%`))!]
+    ...(status ? [eq(appointmentsT.status, status)] : []),
+    ...(doctorFilter ? [eq(appointmentsT.doctorId, doctorFilter)] : []),
+    ...(q
+      ? [or(sql`${patientsT.name} LIKE ${"%" + escapeLike(q) + "%"} ESCAPE '\\'`,
+            sql`${patientsT.phone} LIKE ${"%" + escapeLike(q) + "%"} ESCAPE '\\'`)!]
       : []),
   ];
   const where = conditions.length ? and(...conditions) : undefined;
@@ -41,14 +51,20 @@ export default async function AppointmentsPage({
   const appointments = apptRows.map((r) => ({ ...r.appointment, patient: r.patient, doctor: r.doctor, service: r.service }));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const sp = (p: number) => {
-    const params = new URLSearchParams({ ...searchParams, page: String(p) } as any);
+    const params = new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}), ...(doctorFilter ? { doctor: String(doctorFilter) } : {}), page: String(p) });
     return `/dashboard/appointments?${params}`;
   };
   // تصدير CSV لكل النتائج المفلترة
-  const allForCsv = (await joined()).map((r) => ({ ...r.appointment, patient: r.patient, doctor: r.doctor, service: r.service }));
+  const allForCsv = (await joined().limit(5000)).map((r) => ({ ...r.appointment, patient: r.patient, doctor: r.doctor, service: r.service }));
+  const csvCell = (v: unknown, safe = false) => {
+    let t = String(v ?? "");
+    if (!safe && /^[=+\-@\t\r]/.test(t)) t = "'" + t; // ضد حقن صيغ CSV
+    return `"${t.replace(/"/g, '""')}"`;
+  };
   const csv = ["ID,Patient,Phone,Doctor,Service,DateTime,Status,Channel",
-    ...allForCsv.map((a) => [a.id, a.patient.name, a.patient.phone, a.doctor.name, a.service.name,
-      a.dateTime.toISOString(), a.status, a.channel].join(","))].join("\n");
+    ...allForCsv.map((a) => [csvCell(a.id, true), csvCell(a.patient.name), csvCell(a.patient.phone, true),
+      csvCell(a.doctor.name), csvCell(a.service.name), csvCell(a.dateTime.toISOString(), true),
+      csvCell(a.status, true), csvCell(a.channel, true)].join(","))].join("\n");
 
   return (
     <div>
@@ -58,17 +74,18 @@ export default async function AppointmentsPage({
           className="btn !bg-gray-700">⬇️ تصدير CSV</a>
       </div>
 
+      <Flash error={searchParams.error} ok={searchParams.ok} />
       {/* فلاتر */}
       <form className="card mb-6 grid md:grid-cols-4 gap-3 items-end" action="/dashboard/appointments">
         <div><label className="block text-sm mb-1">بحث (اسم/هاتف)</label>
-          <input name="q" defaultValue={searchParams.q} className="input" placeholder="ابحث..." /></div>
+          <input name="q" defaultValue={q} maxLength={100} className="input" placeholder="ابحث..." /></div>
         <div><label className="block text-sm mb-1">الحالة</label>
-          <select name="status" defaultValue={searchParams.status} className="input">
+          <select name="status" defaultValue={status} className="input">
             <option value="">الكل</option><option value="confirmed">مؤكد</option>
-            <option value="done">منتهي</option><option value="cancelled">ملغي</option>
+            <option value="done">منتهي</option><option value="cancelled">ملغي</option><option value="no-show">عدم الحضور</option>
           </select></div>
         <div><label className="block text-sm mb-1">الطبيب</label>
-          <select name="doctor" defaultValue={searchParams.doctor} className="input">
+          <select name="doctor" defaultValue={doctorFilter ? String(doctorFilter) : ""} className="input">
             <option value="">الكل</option>
             {doctors.map((d) => <option key={d.id} value={d.id}>د. {d.name}</option>)}
           </select></div>
@@ -78,15 +95,15 @@ export default async function AppointmentsPage({
       {/* حجز يدوي */}
       <form action={bookManual} className="card mb-10 grid md:grid-cols-6 gap-3 items-end">
         <div><label className="block text-sm mb-1">المريض</label>
-          <input name="patientName" required className="input" placeholder="الاسم" /></div>
+          <input name="patientName" required minLength={2} maxLength={80} className="input" placeholder="الاسم" /></div>
         <div><label className="block text-sm mb-1">الهاتف</label>
-          <input name="phone" required className="input" dir="ltr" placeholder="+963..." /></div>
+          <input name="phone" required className="input" dir="ltr" placeholder="09xxxxxxxx" pattern="(09[0-9]{8}|\+9639[0-9]{8})" title="رقم سوري: 09xxxxxxxx أو +9639xxxxxxxx" maxLength={13} inputMode="tel" /></div>
         <div><label className="block text-sm mb-1">الطبيب</label>
           <select name="doctorId" className="input">{doctors.map((d) => <option key={d.id} value={d.id}>د. {d.name}</option>)}</select></div>
         <div><label className="block text-sm mb-1">الخدمة</label>
           <select name="serviceId" className="input">{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
         <div><label className="block text-sm mb-1">التاريخ</label>
-          <input name="date" type="date" required className="input" /></div>
+          <input name="date" type="date" required min={damascusToday()} className="input" /></div>
         <div><label className="block text-sm mb-1">الوقت</label>
           <input name="time" type="time" required className="input" /></div>
         <button className="btn md:col-span-6">حجز يدوي ✚</button>
@@ -101,26 +118,27 @@ export default async function AppointmentsPage({
           </thead>
           <tbody>
             {appointments.map((a) => (
-              <tr key={a.id} className="border-b last:border-0">
+              <tr key={a.id} className={`border-b last:border-0 ${a.status === "no-show" ? "bg-red-50 text-red-800" : ""}`}>
                 <td className="p-3">{a.id}</td>
                 <td className="p-3">{a.patient.name}</td>
                 <td className="p-3" dir="ltr">{a.patient.phone}</td>
                 <td className="p-3">د. {a.doctor.name}</td>
                 <td className="p-3">{a.service.name}</td>
-                <td className="p-3">{a.dateTime.toLocaleString("ar")}</td>
+                <td className="p-3">{formatDamascusDateTime(a.dateTime)}</td>
                 <td className="p-3">
                   <span className={`px-2 py-1 rounded-full text-xs ${
                     a.status === "confirmed" ? "bg-green-100 text-green-800" :
-                    a.status === "done" ? "bg-blue-100 text-blue-800" : "bg-red-100 text-red-700"}`}>
-                    {{ confirmed: "مؤكد", done: "منتهي", cancelled: "ملغي" }[a.status as string] ?? a.status}
+                    a.status === "done" ? "bg-blue-100 text-blue-800" :
+                    a.status === "no-show" ? "bg-red-600 text-white font-bold" : "bg-red-100 text-red-700"}`}>
+                    {{ confirmed: "مؤكد", done: "منتهي", cancelled: "ملغي", "no-show": "عدم الحضور" }[a.status as string] ?? a.status}
                   </span>
                 </td>
                 <td className="p-3">{CHANNEL_AR[a.channel] ?? a.channel}</td>
                 <td className="p-3">
-                  {a.status === "confirmed" && (
+                  {(a.status === "confirmed" || a.status === "no-show") && (
                     <div className="flex gap-2">
                       <form action={setAppointmentStatus.bind(null, a.id, "done")}>
-                        <button className="text-blue-600 hover:underline text-xs">✔ تم</button>
+                        <button className="text-blue-600 hover:underline text-xs">{a.status === "no-show" ? "✔ حضر" : "✔ تم"}</button>
                       </form>
                       <form action={setAppointmentStatus.bind(null, a.id, "cancelled")}>
                         <button className="text-red-600 hover:underline text-xs">إلغاء</button>

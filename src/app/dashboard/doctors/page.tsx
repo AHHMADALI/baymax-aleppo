@@ -5,8 +5,9 @@ import { count, eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 import { addDoctor, deleteDoctor } from "../actions";
+import Flash from "@/components/Flash";
 
-export default async function DoctorsPage() {
+export default async function DoctorsPage({ searchParams }: { searchParams: { error?: string; ok?: string } }) {
   await ensureDb();
   const [services, doctorRows] = await Promise.all([
     db.select().from(servicesT),
@@ -25,15 +26,16 @@ export default async function DoctorsPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold mb-8">الأطباء</h1>
+      <Flash error={searchParams.error} ok={searchParams.ok} />
       <div className="grid lg:grid-cols-3 gap-6">
         <form action={addDoctor} className="card space-y-4 h-fit">
           <h2 className="font-bold text-lg">➕ إضافة طبيب</h2>
           <div><label className="block mb-1 font-semibold">اسم الطبيب</label>
-            <input name="name" required className="input" /></div>
+            <input name="name" required minLength={2} maxLength={80} className="input" /></div>
           <div><label className="block mb-1 font-semibold">الاختصاص</label>
-            <input name="specialty" required className="input" /></div>
+            <input name="specialty" required minLength={2} maxLength={60} className="input" /></div>
           <div><label className="block mb-1 font-semibold">الهاتف (اختياري)</label>
-            <input name="phone" className="input" dir="ltr" /></div>
+            <input name="phone" className="input" dir="ltr" placeholder="09xxxxxxxx" pattern="(09[0-9]{8}|\+9639[0-9]{8})" title="رقم سوري: 09xxxxxxxx أو +9639xxxxxxxx" maxLength={13} inputMode="tel" /></div>
           <div>
             <label className="block mb-1 font-semibold">الخدمات التي يقدمها</label>
             <div className="grid grid-cols-2 gap-2">

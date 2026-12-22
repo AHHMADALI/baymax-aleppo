@@ -5,8 +5,9 @@ import { count, eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 import { addService, deleteService } from "../actions";
+import Flash from "@/components/Flash";
 
-export default async function ServicesPage() {
+export default async function ServicesPage({ searchParams }: { searchParams: { error?: string; ok?: string } }) {
   await ensureDb();
   const serviceRows = await db.select().from(servicesT);
   const services = [];
@@ -20,16 +21,17 @@ export default async function ServicesPage() {
   return (
     <div>
       <h1 className="text-3xl font-bold mb-8">الخدمات</h1>
+      <Flash error={searchParams.error} ok={searchParams.ok} />
       <div className="grid lg:grid-cols-3 gap-6">
         <form action={addService} className="card space-y-4 h-fit">
           <h2 className="font-bold text-lg">➕ إضافة خدمة</h2>
           <div><label className="block mb-1 font-semibold">اسم الخدمة</label>
-            <input name="name" required className="input" /></div>
+            <input name="name" required minLength={2} maxLength={80} className="input" /></div>
           <div className="grid grid-cols-2 gap-4">
             <div><label className="block mb-1 font-semibold">المدة (دقيقة)</label>
-              <input name="durationMin" type="number" defaultValue={30} className="input" /></div>
+              <input name="durationMin" type="number" defaultValue={30} min={5} max={480} step={1} required className="input" /></div>
             <div><label className="block mb-1 font-semibold">السعر ($)</label>
-              <input name="price" type="number" step="0.5" defaultValue={0} className="input" /></div>
+              <input name="price" type="number" step="0.5" defaultValue={0} min={0} max={100000} required className="input" /></div>
           </div>
           <button className="btn w-full">حفظ الخدمة</button>
         </form>

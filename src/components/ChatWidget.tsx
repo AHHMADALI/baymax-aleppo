@@ -16,7 +16,7 @@ export default function ChatWidget() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, open]);
 
   async function send() {
-    const text = input.trim();
+    const text = input.trim().slice(0, 500);
     if (!text || loading) return;
     setMsgs((m) => [...m, { from: "user", text }]);
     setInput(""); setLoading(true);
@@ -27,7 +27,7 @@ export default function ChatWidget() {
         body: JSON.stringify({ userId: userId.current, message: text }),
       });
       const data = await res.json();
-      setMsgs((m) => [...m, { from: "bot", text: data.reply }]);
+      setMsgs((m) => [...m, { from: "bot", text: data.reply ?? data.error ?? "حدث خطأ، حاول مجدداً." }]);
     } catch {
       setMsgs((m) => [...m, { from: "bot", text: "خطأ في الاتصال، حاول مجدداً." }]);
     }
@@ -55,7 +55,7 @@ export default function ChatWidget() {
             <div ref={bottomRef} />
           </div>
           <div className="p-2 flex gap-2 border-t">
-            <input className="input !py-1" value={input} onChange={(e) => setInput(e.target.value)}
+            <input className="input !py-1" maxLength={500} value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && send()} placeholder="اكتب رسالتك..." />
             <button onClick={send} className="btn !px-3">➤</button>
           </div>
