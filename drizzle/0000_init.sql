@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS "Doctor" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "name" TEXT NOT NULL,
+  "specialty" TEXT NOT NULL,
+  "phone" TEXT
+);
+CREATE TABLE IF NOT EXISTS "Service" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "name" TEXT NOT NULL,
+  "durationMin" INTEGER NOT NULL DEFAULT 30,
+  "price" REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS "DoctorService" (
+  "doctorId" INTEGER NOT NULL REFERENCES "Doctor"("id"),
+  "serviceId" INTEGER NOT NULL REFERENCES "Service"("id"),
+  PRIMARY KEY ("doctorId", "serviceId")
+);
+CREATE TABLE IF NOT EXISTS "Patient" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "name" TEXT NOT NULL,
+  "phone" TEXT NOT NULL UNIQUE,
+  "notes" TEXT
+);
+CREATE TABLE IF NOT EXISTS "Slot" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "doctorId" INTEGER NOT NULL REFERENCES "Doctor"("id"),
+  "dateTime" INTEGER NOT NULL UNIQUE,
+  "booked" INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS "Appointment" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "patientId" INTEGER NOT NULL REFERENCES "Patient"("id"),
+  "doctorId" INTEGER NOT NULL REFERENCES "Doctor"("id"),
+  "serviceId" INTEGER NOT NULL REFERENCES "Service"("id"),
+  "slotId" INTEGER UNIQUE,
+  "dateTime" INTEGER NOT NULL,
+  "status" TEXT NOT NULL DEFAULT 'confirmed',
+  "channel" TEXT NOT NULL DEFAULT 'dashboard',
+  "createdAt" INTEGER NOT NULL
+);

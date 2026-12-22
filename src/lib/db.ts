@@ -1,0 +1,22 @@
+import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
+import * as schema from "./schema";
+
+// تهيئة كسولة: الاتصال بينعمل عند أول استخدام فعلي
+function createDb() {
+  const url = process.env.DATABASE_URL || "file:./dev.db";
+  const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
+  return drizzle(client, { schema });
+}
+
+type Db = ReturnType<typeof createDb>;
+let instance: Db | undefined;
+
+export const db = new Proxy({} as Db, {
+  get(_target, prop) {
+    instance ??= createDb();
+    const value = Reflect.get(instance, prop, instance);
+    return typeof value === "function" ? value.bind(instance) : value;
+  },
+});
+export { schema };
