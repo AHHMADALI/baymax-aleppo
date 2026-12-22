@@ -14,34 +14,44 @@ export function ensureDb(): Promise<void> {
       for (const stmt of sql.split(";").map((s) => s.trim()).filter(Boolean)) {
         await client.execute(stmt);
       }
+      // ترحيلات إضافية لقواعد موجودة أصلاً
+      const extraTables = [
+        `CREATE TABLE IF NOT EXISTS "ClinicSettings" ("id" INTEGER PRIMARY KEY, "workStart" TEXT NOT NULL DEFAULT '10:00', "workEnd" TEXT NOT NULL DEFAULT '21:00', "slotMinutes" INTEGER NOT NULL DEFAULT 30, "dayOff" INTEGER NOT NULL DEFAULT 5, "horizonDays" INTEGER NOT NULL DEFAULT 30)`,
+        `CREATE TABLE IF NOT EXISTS "Waitlist" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "phone" TEXT NOT NULL, "doctorId" INTEGER REFERENCES "Doctor"("id"), "serviceId" INTEGER REFERENCES "Service"("id"), "preferredDate" TEXT, "status" TEXT NOT NULL DEFAULT 'waiting', "createdAt" INTEGER NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS "Notification" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "type" TEXT NOT NULL, "message" TEXT NOT NULL, "appointmentId" INTEGER, "read" INTEGER NOT NULL DEFAULT 0, "createdAt" INTEGER NOT NULL)`,
+      ];
+      for (const stmt of extraTables) await client.execute(stmt);
+      const addCols: [string, string, string][] = [
+        ["Patient", "allergies", "TEXT"], ["Patient", "chronicDiseases", "TEXT"], ["Patient", "medicalNotes", "TEXT"],
+        ["Appointment", "price", "INTEGER NOT NULL DEFAULT 0"], ["Appointment", "paid", "INTEGER NOT NULL DEFAULT 0"],
+        ["Appointment", "cancelTokenHash", "TEXT"], ["Appointment", "contactRef", "TEXT"],
+        ["Appointment", "reminderSentAt", "INTEGER"],
+      ];
+      for (const [table, col, type] of addCols) {
+        const info = await client.execute(`PRAGMA table_info("${table}")`);
+        if (!info.rows.some((r: any) => r.name === col))
+          await client.execute(`ALTER TABLE "${table}" ADD COLUMN "${col}" ${type}`);
+      }
+      await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS "Appointment_cancelTokenHash_unique" ON "Appointment" ("cancelTokenHash")`);
       const existing = await db.select().from(doctors).limit(1);
-      if (existing.length > 0) return;
+      if (existing.length > 0) {
+        const { ensureAutoSlots } = await import("./clinic");
+        await ensureAutoSlots();
+        return;
+      }
       const [d1] = await db.insert(doctors).values({ name: "أحمد الخطيب", specialty: "أسنان", phone: "+963900000001" }).returning();
         const [d2] = await db.insert(doctors).values({ name: "سارة منصور", specialty: "جلدية", phone: "+963900000002" }).returning();
-        const [s1] = await db.insert(services).values({ name: "كشف وفحص", durationMin: 20, price: 10 }).returning();
-        const [s2] = await db.insert(services).values({ name: "تنظيف أسنان", durationMin: 45, price: 30 }).returning();
-        const [s3] = await db.insert(services).values({ name: "جلسة ليزر", durationMin: 60, price: 80 }).returning();
+        const [s1] = await db.insert(services).values({ name: "كشف وفحص", durationMin: 20, price: 50000 }).returning();
+        const [s2] = await db.insert(services).values({ name: "تنظيف أسنان", durationMin: 45, price: 150000 }).returning();
+        const [s3] = await db.insert(services).values({ name: "جلسة ليزر", durationMin: 60, price: 300000 }).returning();
         await db.insert(doctorServices).values([
           { doctorId: d1.id, serviceId: s1.id },
           { doctorId: d1.id, serviceId: s2.id },
           { doctorId: d2.id, serviceId: s3.id },
           { doctorId: d2.id, serviceId: s1.id },
         ]);
-        // توليد مواعيد للأيام الثلاثة القادمة بتوقيت دمشق (10:00 - 14:00 كل 30 دقيقة)
-        const { damascusToday, damascusToUtc } = await import("./time");
-        const [ty, tm, td] = damascusToday().split("-").map(Number);
-        for (const doc of [d1, d2]) {
-          for (let d = 1; d <= 3; d++) {
-            const day = new Date(Date.UTC(ty, tm - 1, td + d));
-            const dayStr = day.toISOString().slice(0, 10);
-            for (let h = 10; h < 14; h++) {
-              for (const m of [0, 30]) {
-                const dt = damascusToUtc(dayStr, `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-                await db.insert(slots).values({ doctorId: doc.id, dateTime: dt }).onConflictDoNothing();
-              }
-            }
-          }
-        }
+        const { ensureAutoSlots } = await import("./clinic");
+        await ensureAutoSlots(true);
         await db.insert(patients).values({ name: "مريض تجريبي", phone: "+963900000099" }).onConflictDoNothing();
       console.log("✅ قاعدة البيانات جاهزة ومزروعة");
   })();

@@ -4,12 +4,15 @@ import { doctors as doctorsT, slots as slotsT } from "@/lib/schema";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
-import { generateSlots, deleteSlot } from "../actions";
+import { generateSlots, deleteSlot, saveSettings } from "../actions";
+import { getSettings, ensureAutoSlots, DAY_NAMES } from "@/lib/clinic";
 import Flash from "@/components/Flash";
 import { damascusToday, damascusDayRange, formatDamascusTime } from "@/lib/time";
 
 export default async function SlotsPage({ searchParams }: { searchParams: { doctor?: string; date?: string; error?: string; ok?: string } }) {
   await ensureDb();
+  await ensureAutoSlots();
+  const cfg = await getSettings();
   const doctors = await db.select().from(doctorsT);
   const today = damascusToday();
   const reqDoctor = /^\d{1,10}$/.test(searchParams.doctor ?? "") ? Number(searchParams.doctor) : 0;
@@ -28,7 +31,25 @@ export default async function SlotsPage({ searchParams }: { searchParams: { doct
       <h1 className="text-3xl font-bold mb-8">الأوقات المتاحة</h1>
       <Flash error={searchParams.error} ok={searchParams.ok} />
 
-      {/* توليد أوقات */}
+      {/* إعدادات الدوام والتوليد التلقائي */}
+      <form action={saveSettings} className="card mb-6 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+        <div className="col-span-2 md:col-span-6 font-bold">⚙️ الدوام والتوليد التلقائي — كل يوم عدا العطلة، لأفق الأيام القادمة</div>
+        <div><label className="block text-sm mb-1">من ساعة</label>
+          <input name="workStart" type="time" defaultValue={cfg.workStart} required className="input" /></div>
+        <div><label className="block text-sm mb-1">إلى ساعة</label>
+          <input name="workEnd" type="time" defaultValue={cfg.workEnd} required className="input" /></div>
+        <div><label className="block text-sm mb-1">مدة الموعد (دقيقة)</label>
+          <input name="slotMinutes" type="number" defaultValue={cfg.slotMinutes} min={5} max={240} required className="input" /></div>
+        <div><label className="block text-sm mb-1">يوم العطلة</label>
+          <select name="dayOff" defaultValue={String(cfg.dayOff)} className="input">
+            {DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select></div>
+        <div><label className="block text-sm mb-1">أفق التوليد (يوم)</label>
+          <input name="horizonDays" type="number" defaultValue={cfg.horizonDays} min={1} max={60} required className="input" /></div>
+        <button className="btn min-h-[44px]">حفظ وتوليد</button>
+      </form>
+
+      {/* توليد يدوي إضافي */}
       <form action={generateSlots} className="card mb-8 grid md:grid-cols-6 gap-3 items-end">
         <div><label className="block text-sm mb-1">الطبيب</label>
           <select name="doctorId" className="input">{doctors.map((d) => <option key={d.id} value={d.id}>د. {d.name}</option>)}</select></div>
@@ -42,7 +63,7 @@ export default async function SlotsPage({ searchParams }: { searchParams: { doct
           <input name="toTime" type="time" defaultValue="14:00" required className="input" /></div>
         <div><label className="block text-sm mb-1">كل (دقيقة)</label>
           <input name="stepMin" type="number" defaultValue={30} min={5} max={240} step={1} required className="input" /></div>
-        <button className="btn md:col-span-6">⚡ توليد الأوقات</button>
+        <button className="btn md:col-span-6">⚡ توليد يدوي إضافي</button>
       </form>
 
       {/* فلتر العرض */}

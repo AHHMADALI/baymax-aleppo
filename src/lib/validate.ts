@@ -72,11 +72,16 @@ export function parseIntInRange(value: unknown, field: string, min: number, max:
   return n;
 }
 
-export function parsePrice(value: unknown): number {
-  const n = typeof value === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(value.trim()) ? Number(value) : typeof value === "number" ? value : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > 100_000)
-    throw new ValidationError("السعر: يجب أن يكون رقماً بين 0 و100000.");
-  return Math.round(n * 100) / 100;
+/** مبلغ بالليرة السورية: عدد صحيح غير سالب */
+export function parseMoney(value: unknown, field = "المبلغ"): number {
+  const n = typeof value === "string" && /^\d{1,12}$/.test(value.trim()) ? Number(value) : typeof value === "number" ? value : NaN;
+  if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000_000_000)
+    throw new ValidationError(`${field}: يجب أن يكون عدداً صحيحاً غير سالب بالليرة.`);
+  return n;
+}
+export function parsePrice(value: unknown): number { return parseMoney(value, "السعر"); }
+export function formatSYP(n: number): string {
+  return `${Math.round(n).toLocaleString("en-US")} ل.س`;
 }
 
 /** تاريخ YYYY-MM-DD حقيقي (يرفض 2026-02-30) */

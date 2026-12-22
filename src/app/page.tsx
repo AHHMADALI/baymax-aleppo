@@ -3,6 +3,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, appointments } from "@/lib/schema";
 import { count } from "drizzle-orm";
+import BottomNav from "@/components/BottomNav";
+import { formatSYP } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,7 @@ export default async function Landing() {
     db.select({ value: count() }).from(appointments),
   ]);
   return (
-    <main>
+    <main className="pb-28 md:pb-0">
       {/* Hero */}
       <section className="bg-gradient-to-l from-teal-800 to-teal-600 text-white">
         <nav className="max-w-6xl mx-auto flex items-center justify-between p-6">
@@ -23,7 +25,7 @@ export default async function Landing() {
         <div className="max-w-6xl mx-auto px-6 pb-20 pt-10 text-center">
           <h2 className="text-4xl md:text-5xl font-extrabold mb-4">احجز موعدك في دقيقة واحدة</h2>
           <p className="text-teal-100 text-lg mb-8">حجز تلقائي عبر الشات بوت — تلغرام — واتساب — أو من الموقع مباشرة</p>
-          <a href="#chatbot" className="bg-white text-teal-800 px-8 py-3 rounded-xl text-lg font-bold shadow-lg hover:scale-105 transition inline-block">
+          <a href="/book" className="bg-white text-teal-800 px-8 py-3 rounded-xl text-lg font-bold shadow-lg hover:scale-105 transition inline-block">
             ابدأ الحجز الآن 🤖
           </a>
           <p className="mt-3 text-sm text-teal-200">أكثر من {totalBookings} حجز تم عبر النظام</p>
@@ -38,7 +40,7 @@ export default async function Landing() {
             <div key={s.id} className="card text-center hover:shadow-lg transition">
               <div className="text-4xl mb-3">🦷</div>
               <h4 className="font-bold text-xl mb-1">{s.name}</h4>
-              <p className="text-gray-500">{s.durationMin} دقيقة — {s.price}$</p>
+              <p className="text-gray-500">{s.durationMin} دقيقة — {formatSYP(s.price)}</p>
             </div>
           ))}
         </div>
@@ -72,6 +74,7 @@ export default async function Landing() {
           <div className="card">💬<br />بوت واتساب</div>
         </div>
       </section>
+      <BottomNav variant="public" />
     </main>
   );
 }

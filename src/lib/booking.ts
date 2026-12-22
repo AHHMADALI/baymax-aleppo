@@ -4,6 +4,14 @@ import { doctors, services, patients, slots, appointments, doctorServices } from
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { normalizeSyrianPhone, validateName, parseDate, ValidationError, SYRIAN_PHONE_MSG } from "./validate";
 import { damascusToUtc, damascusDayRange, damascusToday, formatDamascusTime, formatDamascusDateTime } from "./time";
+import { formatSYP } from "./validate";
+import { ensureAutoSlots, notifyOwner } from "./clinic";
+import { createHash, randomBytes } from "crypto";
+
+export function newCancelToken(): { token: string; hash: string } {
+  const token = randomBytes(32).toString("hex");
+  return { token, hash: createHash("sha256").update(token).digest("hex") };
+}
 
 /* ============================================================
    محرك الحجز الموحّد — يستخدمه الشات بوت + تلغرام + واتساب + الداش بورد
@@ -71,6 +79,7 @@ export async function listDoctors(serviceId?: number) {
 }
 export async function availableSlots(doctorId: number, date: string) {
   parseDate(date, "التاريخ");
+  await ensureAutoSlots();
   const range = damascusDayRange(date);
   const start = new Date(Math.max(range.start.getTime(), Date.now()));
   const end = range.end;
@@ -98,7 +107,7 @@ async function getServiceOrThrow(id: number) {
 }
 
 /* ---------- إتمام الحجز ---------- */
-export async function confirmAppointment(s: Session, channel: Channel) {
+export async function confirmAppointment(s: Session, channel: Channel, contactRef?: string) {
   if (!s.serviceId || !s.doctorId || !s.date || !s.time || !s.name || !s.phone)
     throw new ValidationError("بيانات الحجز ناقصة، ابدأ من جديد.");
   const name = validateName(s.name, "اسم المريض");
@@ -124,11 +133,16 @@ export async function confirmAppointment(s: Session, channel: Channel) {
     .where(and(eq(slots.id, slotRow.id), eq(slots.booked, false))).returning();
   if (!claimed.length) throw new ValidationError("هذا الوقت حُجز للتو، اختر وقتاً آخر.");
   const slot = claimed[0];
+  const { token, hash } = newCancelToken();
   const [appt] = await db.insert(appointments).values({
     patientId: patient.id, doctorId: doctor.id, serviceId: service.id,
     slotId: slot.id, dateTime, channel,
+    price: Math.round(service.price), paid: 0, cancelTokenHash: hash,
+    contactRef: contactRef ?? null,
   }).returning();
-  return { ...appt, patient, doctor, service };
+  await notifyOwner("booking",
+    `حجز جديد #${appt.id}: ${patient.name} — د. ${doctor.name} — ${service.name} — ${formatDamascusDateTime(dateTime)}`, appt.id);
+  return { ...appt, patient, doctor, service, cancelToken: token };
 }
 
 /* ---------- محرك المحادثة: يستقبل رسالة المستخدم ويعيد رد البوت ---------- */
@@ -146,7 +160,7 @@ export async function handleMessage(channel: Channel, userId: string, text: stri
     return [
       "أهلاً بك في نظام حجز مواعيد العيادة 🏥",
       "اختر الخدمة المطلوبة:",
-      ...services.map((sv, i) => `${i + 1}. ${sv.name} (${sv.durationMin} دقيقة - ${sv.price}$)`),
+      ...services.map((sv, i) => `${i + 1}. ${sv.name} (${sv.durationMin} دقيقة - ${formatSYP(sv.price)})`),
       "",
       "أرسل رقم الخدمة.",
     ].join("\n");
@@ -224,13 +238,14 @@ export async function handleMessage(channel: Channel, userId: string, text: stri
     case "CONFIRM": {
       if (t !== "تأكيد") return "أرسل «تأكيد» أو «إلغاء».";
       try {
-        const appt = await confirmAppointment(s, channel);
+        const appt = await confirmAppointment(s, channel, String(userId).slice(0, 64));
         clearSession(key);
         return [
           "تم الحجز بنجاح ✅",
           `رقم الحجز: #${appt.id}`,
           `د. ${appt.doctor.name} — ${appt.service.name}`,
           `الموعد: ${formatDamascusDateTime(appt.dateTime)}`,
+          `السعر: ${formatSYP(appt.price)}`,
           "",
           "نراك في الموعد. أرسل /start لحجز موعد آخر.",
         ].join("\n");

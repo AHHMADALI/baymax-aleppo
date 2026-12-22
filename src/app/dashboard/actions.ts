@@ -1,14 +1,16 @@
 "use server";
 import { db } from "@/lib/db";
-import { doctors, services, patients, slots, appointments, doctorServices } from "@/lib/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { doctors, services, patients, slots, appointments, doctorServices, clinicSettings, waitlist, notifications } from "@/lib/schema";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { damascusToUtc, damascusToday } from "@/lib/time";
 import { markNoShows } from "@/lib/no-show";
+import { ensureAutoSlots, notifyOwner } from "@/lib/clinic";
+import { newCancelToken } from "@/lib/booking";
 import {
   ValidationError, validateName, validateNotes, normalizeSyrianPhone, optionalSyrianPhone,
-  parseId, parseIntInRange, parsePrice, parseDate, parseTime, parseFutureDateTime, cleanText,
+  parseId, parseIntInRange, parsePrice, parseMoney, parseDate, parseTime, parseFutureDateTime, cleanText,
 } from "@/lib/validate";
 
 /* كل إجراء: تحقق كامل، وأي خطأ يرجع رسالة عربية بالصفحة بدل انهيار السيرفر */
@@ -35,8 +37,11 @@ export async function addPatient(formData: FormData) {
     const name = validateName(formData.get("name"), "اسم المريض");
     const phone = normalizeSyrianPhone(formData.get("phone"));
     const notes = validateNotes(formData.get("notes"));
-    await db.insert(patients).values({ name, phone, notes })
-      .onConflictDoUpdate({ target: patients.phone, set: { name, notes } });
+    const allergies = validateNotes(formData.get("allergies"));
+    const chronicDiseases = validateNotes(formData.get("chronicDiseases"));
+    const medicalNotes = validateNotes(formData.get("medicalNotes"));
+    await db.insert(patients).values({ name, phone, notes, allergies, chronicDiseases, medicalNotes })
+      .onConflictDoUpdate({ target: patients.phone, set: { name, notes, allergies, chronicDiseases, medicalNotes } });
     revalidatePath("/dashboard/patients");
     revalidatePath("/dashboard");
   });
@@ -122,7 +127,7 @@ export async function bookManual(formData: FormData) {
     const serviceId = parseId(formData.get("serviceId"), "الخدمة");
     const dateTime = parseFutureDateTime(formData.get("date"), formData.get("time"));
     await mustExist(db.select({ id: doctors.id }).from(doctors).where(eq(doctors.id, doctorId)), "الطبيب غير موجود.");
-    await mustExist(db.select({ id: services.id }).from(services).where(eq(services.id, serviceId)), "الخدمة غير موجودة.");
+    const service = await mustExist(db.select().from(services).where(eq(services.id, serviceId)), "الخدمة غير موجودة.");
     const [offers] = await db.select().from(doctorServices)
       .where(and(eq(doctorServices.doctorId, doctorId), eq(doctorServices.serviceId, serviceId)));
     if (!offers) throw new ValidationError("هذا الطبيب لا يقدّم هذه الخدمة.");
@@ -141,9 +146,12 @@ export async function bookManual(formData: FormData) {
     }
     const [patient] = await db.insert(patients).values({ name, phone })
       .onConflictDoUpdate({ target: patients.phone, set: { name } }).returning();
-    await db.insert(appointments).values({
+    const { hash } = newCancelToken();
+    const [appt] = await db.insert(appointments).values({
       patientId: patient.id, doctorId, serviceId, slotId, dateTime, channel: "dashboard",
-    });
+      price: Math.round(service.price), paid: 0, cancelTokenHash: hash,
+    }).returning();
+    await notifyOwner("booking", `حجز يدوي جديد #${appt.id}: ${name}`, appt.id);
     revalidatePath("/dashboard/appointments");
     revalidatePath("/dashboard");
   });
@@ -216,5 +224,102 @@ export async function deleteSlot(id: number) {
     if (slot.booked) throw new ValidationError("لا يمكن حذف وقت محجوز. ألغِ الحجز أولاً.");
     await db.delete(slots).where(eq(slots.id, sid));
     revalidatePath("/dashboard/slots");
+  });
+}
+
+export async function updatePatient(id: number, formData: FormData) {
+  return run(`/dashboard/patients/${id}`, "تم حفظ ملف المريض ✅", async () => {
+    const pid = parseId(id, "معرّف المريض");
+    await mustExist(db.select({ id: patients.id }).from(patients).where(eq(patients.id, pid)), "المريض غير موجود.");
+    const name = validateName(formData.get("name"), "اسم المريض");
+    const phone = normalizeSyrianPhone(formData.get("phone"));
+    const [clash] = await db.select({ id: patients.id }).from(patients).where(eq(patients.phone, phone));
+    if (clash && clash.id !== pid) throw new ValidationError("رقم الهاتف مستخدم لمريض آخر.");
+    await db.update(patients).set({
+      name, phone,
+      notes: validateNotes(formData.get("notes")),
+      allergies: validateNotes(formData.get("allergies")),
+      chronicDiseases: validateNotes(formData.get("chronicDiseases")),
+      medicalNotes: validateNotes(formData.get("medicalNotes")),
+    }).where(eq(patients.id, pid));
+    revalidatePath(`/dashboard/patients/${pid}`);
+    revalidatePath("/dashboard/patients");
+  });
+}
+
+export async function recordPayment(id: number, formData: FormData) {
+  return run("/dashboard/appointments", "تم تسجيل الدفعة ✅", async () => {
+    const aid = parseId(id, "معرّف الحجز");
+    const amount = parseMoney(formData.get("amount"), "المبلغ");
+    const mode = formData.get("mode");
+    if (mode !== "add" && mode !== "set") throw new ValidationError("نوع العملية غير صالح.");
+    const appt = await mustExist(db.select().from(appointments).where(eq(appointments.id, aid)), "الحجز غير موجود.");
+    const paid = mode === "add" ? appt.paid + amount : amount;
+    if (paid > appt.price)
+      throw new ValidationError(`المدفوع لا يتجاوز السعر (${appt.price} ل.س). المتبقي الحالي ${appt.price - appt.paid} ل.س.`);
+    await db.update(appointments).set({ paid }).where(eq(appointments.id, aid));
+    revalidatePath("/dashboard/appointments");
+    revalidatePath("/dashboard/reports");
+  });
+}
+
+export async function saveSettings(formData: FormData) {
+  return run("/dashboard/slots", "تم حفظ إعدادات الدوام وتوليد الأوقات ✅", async () => {
+    const workStart = parseTime(formData.get("workStart"), "وقت بداية الدوام").str;
+    const workEnd = parseTime(formData.get("workEnd"), "وقت نهاية الدوام").str;
+    if (workEnd <= workStart) throw new ValidationError("نهاية الدوام يجب أن تكون بعد بدايته.");
+    const slotMinutes = parseIntInRange(formData.get("slotMinutes"), "مدة الموعد", 5, 240);
+    const dayOff = parseIntInRange(formData.get("dayOff"), "يوم العطلة", 0, 6);
+    const horizonDays = parseIntInRange(formData.get("horizonDays"), "أفق التوليد", 1, 60);
+    await db.insert(clinicSettings)
+      .values({ id: 1, workStart, workEnd, slotMinutes, dayOff, horizonDays })
+      .onConflictDoUpdate({ target: clinicSettings.id, set: { workStart, workEnd, slotMinutes, dayOff, horizonDays } });
+    // تنظيف الأوقات المستقبلية غير المحجوزة ثم إعادة التوليد بالإعدادات الجديدة
+    await db.delete(slots).where(and(eq(slots.booked, false), gt(slots.dateTime, new Date())));
+    await ensureAutoSlots(true);
+    revalidatePath("/dashboard/slots");
+  });
+}
+
+export async function convertWaitlist(id: number, formData: FormData) {
+  return run("/dashboard/waitlist", "تم تحويل الانتظار إلى حجز ✅", async () => {
+    const wid = parseId(id, "معرّف الانتظار");
+    const slotId = parseId(formData.get("slotId"), "الوقت");
+    const entry = await mustExist(db.select().from(waitlist).where(eq(waitlist.id, wid)), "طلب الانتظار غير موجود.");
+    if (entry.status !== "waiting") throw new ValidationError("هذا الطلب عولج أصلاً.");
+    if (!entry.serviceId) throw new ValidationError("طلب الانتظار بلا خدمة محددة.");
+    const slot = await mustExist(db.select().from(slots).where(eq(slots.id, slotId)), "الوقت غير موجود.");
+    if (slot.dateTime.getTime() <= Date.now()) throw new ValidationError("هذا الوقت مضى.");
+    const service = await mustExist(db.select().from(services).where(eq(services.id, entry.serviceId)), "الخدمة غير موجودة.");
+    const claimed = await db.update(slots).set({ booked: true })
+      .where(and(eq(slots.id, slotId), eq(slots.booked, false))).returning();
+    if (!claimed.length) throw new ValidationError("هذا الوقت حُجز للتو، اختر غيره.");
+    const [patient] = await db.insert(patients).values({ name: entry.name, phone: entry.phone })
+      .onConflictDoUpdate({ target: patients.phone, set: { name: entry.name } }).returning();
+    const { hash } = newCancelToken();
+    const [appt] = await db.insert(appointments).values({
+      patientId: patient.id, doctorId: slot.doctorId, serviceId: entry.serviceId,
+      slotId, dateTime: slot.dateTime, channel: "dashboard",
+      price: Math.round(service.price), paid: 0, cancelTokenHash: hash,
+    }).returning();
+    await db.update(waitlist).set({ status: "booked" }).where(eq(waitlist.id, wid));
+    await notifyOwner("booking", `حجز من قائمة الانتظار #${appt.id}: ${entry.name}`, appt.id);
+    revalidatePath("/dashboard/waitlist");
+    revalidatePath("/dashboard/appointments");
+  });
+}
+
+export async function deleteWaitlist(id: number) {
+  return run("/dashboard/waitlist", "تم حذف طلب الانتظار", async () => {
+    const wid = parseId(id, "معرّف الانتظار");
+    await db.update(waitlist).set({ status: "removed" }).where(eq(waitlist.id, wid));
+    revalidatePath("/dashboard/waitlist");
+  });
+}
+
+export async function markNotificationsRead() {
+  return run("/dashboard", "تم تعليم الإشعارات كمقروءة", async () => {
+    await db.update(notifications).set({ read: true }).where(eq(notifications.read, false));
+    revalidatePath("/dashboard");
   });
 }

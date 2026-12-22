@@ -37,11 +37,11 @@ export default function ChatWidget() {
   return (
     <>
       <button onClick={() => setOpen(!open)}
-        className="fixed bottom-6 left-6 w-14 h-14 rounded-full bg-teal-700 text-white text-2xl shadow-lg hover:scale-110 transition z-50">
+        className="fixed bottom-28 md:bottom-6 left-4 md:left-6 w-14 h-14 rounded-full bg-teal-700 text-white text-2xl shadow-lg hover:scale-110 transition z-50">
         {open ? "✕" : "💬"}
       </button>
       {open && (
-        <div className="fixed bottom-24 left-6 w-80 h-[28rem] bg-white rounded-2xl shadow-2xl flex flex-col z-50 border">
+        <div className="fixed bottom-44 md:bottom-24 left-4 md:left-6 w-[calc(100vw-2rem)] max-w-80 h-[28rem] max-h-[70dvh] bg-white rounded-2xl shadow-2xl flex flex-col z-50 border">
           <div className="bg-teal-700 text-white p-3 rounded-t-2xl font-bold">🤖 حجز المواعيد الذكي</div>
           <div className="flex-1 overflow-y-auto p-3 space-y-2 text-sm">
             {msgs.map((m, i) => (

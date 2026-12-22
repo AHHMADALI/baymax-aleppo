@@ -3,6 +3,11 @@ import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, patients as patientsT, appointments as appointmentsT } from "@/lib/schema";
 import { asc, count, eq } from "drizzle-orm";
 import { markNoShows } from "@/lib/no-show";
+import { notifications as notificationsT } from "@/lib/schema";
+import { desc, eq as eqOp } from "drizzle-orm";
+import { markNotificationsRead } from "./actions";
+import { runReminders } from "@/lib/reminders";
+import Link from "next/link";
 import { damascusToday, damascusDayRange, formatDamascusTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +15,10 @@ export const dynamic = "force-dynamic";
 export default async function DashboardHome() {
   await ensureDb();
   await markNoShows();
+  await runReminders().catch(() => null);
+  const recentNotifications = await db.select().from(notificationsT)
+    .orderBy(desc(notificationsT.id)).limit(8);
+  const unreadCount = recentNotifications.filter((n) => !n.read).length;
   const [[{ value: patients }], [{ value: doctors }], [{ value: services }], [{ value: totalAppt }], apptRows] = await Promise.all([
     db.select({ value: count() }).from(patientsT),
     db.select({ value: count() }).from(doctorsT),
@@ -58,10 +67,31 @@ export default async function DashboardHome() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold mb-8">الرئيسية</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold">الرئيسية</h1>
+        <div className="flex gap-2">
+          <Link href="/dashboard/reports" className="btn min-h-[44px] leading-[44px]">📊 التقارير</Link>
+          <a href="/api/dashboard/backup" className="btn !bg-gray-700 min-h-[44px] leading-[44px]">⬇️ نسخة احتياطية</a>
+        </div>
+      </div>
+      {recentNotifications.length > 0 && (
+        <section className="card mb-8">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold">🔔 الإشعارات {unreadCount > 0 && <span className="bg-red-600 text-white text-xs rounded-full px-2 py-0.5">{unreadCount} جديد</span>}</h2>
+            {unreadCount > 0 && (
+              <form action={markNotificationsRead}><button className="text-teal-700 text-sm font-semibold">تعليم كمقروء</button></form>
+            )}
+          </div>
+          <ul className="space-y-2 text-sm">
+            {recentNotifications.map((n) => (
+              <li key={n.id} className={n.read ? "text-gray-500" : "font-semibold"}>{n.message}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* بطاقات الإحصائيات */}
-      <div className="grid md:grid-cols-4 gap-6 mb-10">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-10">
         {stats.map((s) => (
           <div key={s.label} className="card flex items-center gap-4">
             <span className="text-4xl">{s.icon}</span>
@@ -101,7 +131,7 @@ export default async function DashboardHome() {
             ))}
           </div>
           <h2 className="font-bold mb-4">قنوات الحجز</h2>
-          <div className="grid grid-cols-4 gap-2 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             {channels.map(({ c, n }) => (
               <div key={c} className="bg-gray-50 rounded-xl p-3">
                 <div className="text-xl font-bold text-teal-700">{n}</div>
@@ -117,7 +147,7 @@ export default async function DashboardHome() {
       {/* مواعيد اليوم */}
       <h2 className="text-xl font-bold mb-4">مواعيد اليوم ({todayAppts.length})</h2>
       <div className="card overflow-x-auto">
-        <table className="w-full text-right text-sm">
+        <table className="w-full min-w-[560px] text-right text-sm">
           <thead className="text-gray-500 border-b">
             <tr><th className="p-3">#</th><th className="p-3">المريض</th><th className="p-3">الطبيب</th><th className="p-3">الخدمة</th><th className="p-3">الوقت</th><th className="p-3">القناة</th></tr>
           </thead>

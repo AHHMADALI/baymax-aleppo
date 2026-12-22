@@ -70,6 +70,8 @@ const RATE_LIMITS: [string, number, number][] = [
   ["/api/chat", 30, 60_000],
   ["/api/whatsapp", 60, 60_000],
   ["/api/telegram", 120, 60_000],
+  ["/book", 30, 60_000],
+  ["/cancel", 30, 60_000],
 ];
 
 export async function middleware(req: NextRequest) {
