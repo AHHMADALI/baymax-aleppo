@@ -1,3 +1,4 @@
+import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { patients as patientsT, appointments } from "@/lib/schema";
 import { count, desc, eq, like, or } from "drizzle-orm";
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 import { addPatient, deletePatient } from "../actions";
 
 export default async function PatientsPage({ searchParams }: { searchParams: { q?: string } }) {
+  await ensureDb();
   const patientRows = await db
     .select({ patient: patientsT, apptCount: count(appointments.id) })
     .from(patientsT)

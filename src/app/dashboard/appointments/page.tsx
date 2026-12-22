@@ -1,3 +1,4 @@
+import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, patients as patientsT, appointments as appointmentsT } from "@/lib/schema";
 import { and, count, desc, eq, like, or } from "drizzle-orm";
@@ -13,6 +14,7 @@ export default async function AppointmentsPage({
 }: {
   searchParams: { q?: string; status?: string; doctor?: string; page?: string };
 }) {
+  await ensureDb();
   const page = Math.max(1, Number(searchParams.page || 1));
   const conditions = [
     ...(searchParams.status ? [eq(appointmentsT.status, searchParams.status)] : []),

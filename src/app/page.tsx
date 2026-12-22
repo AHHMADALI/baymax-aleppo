@@ -1,3 +1,4 @@
+import { ensureDb } from "@/lib/ensure-db";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, services as servicesT, appointments } from "@/lib/schema";
@@ -6,6 +7,7 @@ import { count } from "drizzle-orm";
 export const dynamic = "force-dynamic";
 
 export default async function Landing() {
+  await ensureDb();
   const [doctors, services, [{ value: totalBookings }]] = await Promise.all([
     db.select().from(doctorsT), db.select().from(servicesT),
     db.select({ value: count() }).from(appointments),

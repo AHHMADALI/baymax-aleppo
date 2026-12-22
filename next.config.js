@@ -1,1 +1,1 @@
-module.exports = { reactStrictMode: true, experimental: { instrumentationHook: true } };
+module.exports = { reactStrictMode: true };

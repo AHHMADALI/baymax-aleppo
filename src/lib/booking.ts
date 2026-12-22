@@ -1,3 +1,4 @@
+import { ensureDb } from "./ensure-db";
 import { db } from "./db";
 import { doctors, services, patients, slots, appointments, doctorServices } from "./schema";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
@@ -97,6 +98,7 @@ export async function confirmAppointment(s: Session, channel: Channel) {
 
 /* ---------- محرك المحادثة: يستقبل رسالة المستخدم ويعيد رد البوت ---------- */
 export async function handleMessage(channel: Channel, userId: string, text: string): Promise<string> {
+  await ensureDb();
   const key = `${channel}:${userId}`;
   const s = getSession(key);
   const t = text.trim();

@@ -1,3 +1,4 @@
+import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { services as servicesT, appointments, doctorServices } from "@/lib/schema";
 import { count, eq } from "drizzle-orm";
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 import { addService, deleteService } from "../actions";
 
 export default async function ServicesPage() {
+  await ensureDb();
   const serviceRows = await db.select().from(servicesT);
   const services = [];
   for (const service of serviceRows) {

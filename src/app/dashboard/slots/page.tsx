@@ -1,3 +1,4 @@
+import { ensureDb } from "@/lib/ensure-db";
 import { db } from "@/lib/db";
 import { doctors as doctorsT, slots as slotsT } from "@/lib/schema";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 import { generateSlots, deleteSlot } from "../actions";
 
 export default async function SlotsPage({ searchParams }: { searchParams: { doctor?: string; date?: string } }) {
+  await ensureDb();
   const doctors = await db.select().from(doctorsT);
   const doctorId = Number(searchParams.doctor || doctors[0]?.id || 0);
   const date = searchParams.date || new Date().toISOString().slice(0, 10);
