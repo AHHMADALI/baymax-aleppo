@@ -4,7 +4,7 @@ import * as schema from "./schema";
 
 // تهيئة كسولة: الاتصال بينعمل عند أول استخدام فعلي
 function createDb() {
-  const url = process.env.DATABASE_URL || "file:./dev.db";
+  const url = process.env.NODE_ENV === "production" ? (process.env.DATABASE_URL || "file:./dev.db").replace("file:./", "file:/tmp/") : (process.env.DATABASE_URL || "file:./dev.db");
   const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
   return drizzle(client, { schema });
 }
