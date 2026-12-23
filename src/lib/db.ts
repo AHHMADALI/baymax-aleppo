@@ -3,9 +3,11 @@ import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema";
 
 // تهيئة كسولة: الاتصال بينعمل عند أول استخدام فعلي
+export let sharedClient: ReturnType<typeof createClient> | undefined;
 function createDb() {
   const url = process.env.NODE_ENV === "production" ? (process.env.DATABASE_URL || "file:./dev.db").replace("file:./", "file:/tmp/") : (process.env.DATABASE_URL || "file:./dev.db");
-  const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
+  sharedClient ??= createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
+  const client = sharedClient;
   return drizzle(client, { schema });
 }
 

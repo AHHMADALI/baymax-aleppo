@@ -4,12 +4,10 @@ let ready: Promise<void> | null = null;
 export function ensureDb(): Promise<void> {
   ready ??= (async () => {
     const { createClient } = await import("@libsql/client");
-      const { db } = await import("./db");
+      const { db, sharedClient } = await import("./db"); void db.select;
       const { doctors, services, doctorServices, slots, patients } = await import("./schema");
-      const client = createClient({
-        url: process.env.NODE_ENV === "production" ? (process.env.DATABASE_URL || "file:./dev.db").replace("file:./", "file:/tmp/") : (process.env.DATABASE_URL || "file:./dev.db"),
-        authToken: process.env.DATABASE_AUTH_TOKEN,
-      });
+      const { sharedClient: sc } = await import("./db");
+      const client = sc!;
       const sql = "CREATE TABLE IF NOT EXISTS \"Doctor\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"name\" TEXT NOT NULL,\n  \"specialty\" TEXT NOT NULL,\n  \"phone\" TEXT\n);\nCREATE TABLE IF NOT EXISTS \"Service\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"name\" TEXT NOT NULL,\n  \"durationMin\" INTEGER NOT NULL DEFAULT 30,\n  \"price\" REAL NOT NULL DEFAULT 0\n);\nCREATE TABLE IF NOT EXISTS \"DoctorService\" (\n  \"doctorId\" INTEGER NOT NULL REFERENCES \"Doctor\"(\"id\"),\n  \"serviceId\" INTEGER NOT NULL REFERENCES \"Service\"(\"id\"),\n  PRIMARY KEY (\"doctorId\", \"serviceId\")\n);\nCREATE TABLE IF NOT EXISTS \"Patient\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"name\" TEXT NOT NULL,\n  \"phone\" TEXT NOT NULL UNIQUE,\n  \"notes\" TEXT\n);\nCREATE TABLE IF NOT EXISTS \"Slot\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"doctorId\" INTEGER NOT NULL REFERENCES \"Doctor\"(\"id\"),\n  \"dateTime\" INTEGER NOT NULL,\n  \"booked\" INTEGER NOT NULL DEFAULT 0,\n  UNIQUE (\"doctorId\", \"dateTime\")\n);\nCREATE TABLE IF NOT EXISTS \"Appointment\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"patientId\" INTEGER NOT NULL REFERENCES \"Patient\"(\"id\"),\n  \"doctorId\" INTEGER NOT NULL REFERENCES \"Doctor\"(\"id\"),\n  \"serviceId\" INTEGER NOT NULL REFERENCES \"Service\"(\"id\"),\n  \"slotId\" INTEGER UNIQUE,\n  \"dateTime\" INTEGER NOT NULL,\n  \"status\" TEXT NOT NULL DEFAULT 'confirmed',\n  \"channel\" TEXT NOT NULL DEFAULT 'dashboard',\n  \"createdAt\" INTEGER NOT NULL\n);\n";
       for (const stmt of sql.split(";").map((s) => s.trim()).filter(Boolean)) {
         await client.execute(stmt);
