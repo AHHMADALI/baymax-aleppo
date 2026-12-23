@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "NODE_ENV=production node scripts/init-db.mjs && next build",
     "start": "next start -p ${PORT:-3000}",
     "db:init": "node scripts/init-db.mjs",
     "db:seed": "tsx scripts/seed.ts"
