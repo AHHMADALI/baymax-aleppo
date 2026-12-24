@@ -68,7 +68,7 @@ npm run build
 npm run start
 ```
 
-`npm run start` يشغّل `scripts/init-db.mjs` أولاً: ينشئ الجداول إن لم توجد، ويزرع إعدادات العيادة وأوقات الدوام وحساب المالك وبيانات تجريبية (أطباء/خدمات/مرضى/مواعيد) وأوقات حجز لسبعة أيام قادمة إن كانت القاعدة فارغة. لذلك يعمل النظام مباشرة حتى على استضافة ذات قرص مؤقت (ephemeral) — لكن البيانات تُعاد زراعتها عند كل إعادة تشغيل للحاوية، فلا تعتمد عليه لبيانات حقيقية قبل ربط قاعدة دائمة (Turso أو قرص ثابت).
+عند إقلاع السيرفر (`src/instrumentation.ts` + `src/lib/seed.ts`) تُنشأ الجداول إن لم توجد، وتُزرع إعدادات العيادة وأوقات الدوام وحساب المالك وبيانات تجريبية (أطباء/خدمات/مرضى/مواعيد) وأوقات حجز لسبعة أيام قادمة إن كانت القاعدة فارغة. لذلك يعمل النظام مباشرة حتى على استضافة ذات قرص مؤقت (ephemeral) — لكن البيانات تُعاد زراعتها عند كل إعادة تشغيل للحاوية، فلا تعتمد عليه لبيانات حقيقية قبل ربط قاعدة دائمة (Turso أو قرص ثابت).
 للتطوير المحلي: `npm run db:init` مرة واحدة ثم `npm run dev`.
 حساب الدخول التجريبي الافتراضي: `owner@baymax.local` / `BaymaxDemo2026!` — غيّره فوراً في أي نشر حقيقي (`npm run admin:create` بعد تعديل متغيرات البيئة).
 
@@ -137,7 +137,7 @@ npm run start
 **المصادقة:** JWT HttpOnly Cookie + bcrypt
 
 ## Dental chart (v2.1)
-The dashboard now includes `/dashboard/dental-chart`: an interactive 2D FDI odontogram for permanent and primary teeth. Select a patient, select a tooth, and record a finding, surface, status, and clinician note. Each entry is stored in the patient-linked clinical history. Tables are created automatically by `scripts/init-db.mjs` on start. Only owner, admin, and doctor roles can create or delete dental findings. The diagram is a documentation aid and must not be treated as an automated diagnosis.
+The dashboard now includes `/dashboard/dental-chart`: an interactive 2D FDI odontogram for permanent and primary teeth. Select a patient, select a tooth, and record a finding, surface, status, and clinician note. Each entry is stored in the patient-linked clinical history. Tables are created automatically on server start. Only owner, admin, and doctor roles can create or delete dental findings. The diagram is a documentation aid and must not be treated as an automated diagnosis.
 
 ## Dental product gap analysis
 See `docs/DENTAL_FEATURE_ROADMAP.md` for a benchmark-based feature audit and prioritized roadmap covering periodontal charting, treatment plans, clinical notes, medical history, X-ray/image storage, prescriptions, consent, patient portal, reminders, billing, inventory and clinic operations. Clinical findings are intentionally not hard-deleted in this version; future corrections should be implemented as auditable amendments.
@@ -168,4 +168,4 @@ See `docs/DENTAL_FEATURE_ROADMAP.md` for a benchmark-based feature audit and pri
 - The five odontogram surfaces are O (occlusal), M (mesial), D (distal), B (buccal) and L (lingual/palatal), plus whole tooth. A clinician must verify every finding.
 
 ### Database setup
-No migration step: `npm run start` creates all tables and seeds demo data if the database is empty (`scripts/init-db.mjs`).
+No migration step: on server start (`src/instrumentation.ts`) all tables are created and demo data is seeded if the database is empty; `scripts/init-db.mjs` does the same for local runs.

@@ -177,6 +177,7 @@ async function ensureDb(): Promise<void> {
   if (!globalForDb.__clinicDbReady) {
     globalForDb.__clinicDbReady = (async () => {
       await client.execute("PRAGMA foreign_keys = ON");
+      await client.execute("PRAGMA busy_timeout = 10000");
       await client.batch(ddlStatements().map((sql) => ({ sql, args: [] })), "write");
     })().catch((e) => { globalForDb.__clinicDbReady = undefined; throw e; });
   }
