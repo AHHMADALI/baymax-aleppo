@@ -1,0 +1,36 @@
+{
+  "name": "clinic-dental-os",
+  "version": "2.3.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/init-db.mjs && next start",
+    "db:init": "node scripts/init-db.mjs",
+    "db:seed": "node scripts/init-db.mjs",
+    "admin:create": "node scripts/create-admin.mjs"
+  },
+  "dependencies": {
+    "next": "^14.2.18",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "telegraf": "^4.16.3",
+    "twilio": "^5.3.5",
+    "zustand": "^4.5.5",
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.9.6",
+    "zod": "^3.23.8",
+    "date-fns-tz": "^3.2.0",
+    "drizzle-orm": "^0.44.0",
+    "@libsql/client": "^0.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^18",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5",
+    "@types/bcryptjs": "^2.4.6"
+  }
+}

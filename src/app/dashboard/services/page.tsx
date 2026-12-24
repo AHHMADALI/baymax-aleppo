@@ -1,0 +1,38 @@
+import { db } from "@/lib/db";
+import { addService, deleteService } from "../actions";
+
+export default async function ServicesPage() {
+  const services = await db.service.findMany({ include: { _count: { select: { doctors: true, appointments: true } } } });
+  return (
+    <div>
+      <h1 className="text-3xl font-bold mb-8">الخدمات</h1>
+      <div className="grid lg:grid-cols-3 gap-6">
+        <form action={addService} className="card space-y-4 h-fit">
+          <h2 className="font-bold text-lg">➕ إضافة خدمة</h2>
+          <div><label className="block mb-1 font-semibold">اسم الخدمة</label>
+            <input name="name" required className="input" /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className="block mb-1 font-semibold">المدة (دقيقة)</label>
+              <input name="durationMin" type="number" defaultValue={30} className="input" /></div>
+            <div><label className="block mb-1 font-semibold">السعر ($)</label>
+              <input name="price" type="number" step="0.5" defaultValue={0} className="input" /></div>
+          </div>
+          <button className="btn w-full">حفظ الخدمة</button>
+        </form>
+        <div className="lg:col-span-2 space-y-4">
+          {services.map((s) => (
+            <div key={s.id} className="card flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-bold text-lg">{s.name}</h3>
+                <p className="text-gray-500 text-sm">{s.durationMin} دقيقة — {s.price}$ — {s._count.doctors} طبيب — {s._count.appointments} حجز</p>
+              </div>
+              <form action={deleteService.bind(null, s.id)}>
+                <button className="text-red-600 hover:underline text-xs">حذف</button>
+              </form>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
