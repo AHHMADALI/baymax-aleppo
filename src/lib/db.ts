@@ -511,13 +511,29 @@ export type Db = { [K in keyof typeof MODELS]: ModelApi } & {
   $disconnect(): Promise<void>;
 };
 
+// Seed lazily on the first query as well as from instrumentation.ts: some
+// container images do not run the instrumentation hook, and an unseeded
+// clinic (no owner, no doctors) would be useless. Guarded to run once.
+const seedState = globalThis as unknown as { __clinicSeeded?: boolean; __clinicSeeding?: boolean };
+async function maybeSeed(): Promise<void> {
+  if (seedState.__clinicSeeded || seedState.__clinicSeeding) return;
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  try {
+    const { seedIfEmpty } = await import("./seed");
+    await seedIfEmpty();
+    seedState.__clinicSeeded = true;
+  } catch (e) {
+    console.error("[seed] failed:", e);
+  }
+}
+
 function makeDb(exec: Exec, inTx: boolean): Db {
   const out: Record<string, unknown> = {};
   for (const model of Object.keys(MODELS)) {
     const api = makeModel(exec, model);
     const wrapped: Record<string, unknown> = {};
     for (const [name, fn] of Object.entries(api)) {
-      wrapped[name] = async (...args: unknown[]) => { if (!inTx) await ensureDb(); return (fn as (...a: unknown[]) => unknown)(...args); };
+      wrapped[name] = async (...args: unknown[]) => { if (!inTx) { await ensureDb(); await maybeSeed(); } return (fn as (...a: unknown[]) => unknown)(...args); };
     }
     out[model] = wrapped;
   }

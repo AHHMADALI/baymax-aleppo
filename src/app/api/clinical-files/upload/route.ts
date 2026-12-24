@@ -28,7 +28,8 @@ export async function POST(request: Request) {
     if (!validSignature(file.type, bytes)) return NextResponse.json({ error: "محتوى الملف لا يطابق نوعه" }, { status: 400 });
     const ext = file.type === "image/jpeg" ? ".jpg" : file.type === "image/png" ? ".png" : file.type === "image/webp" ? ".webp" : ".pdf";
     const storedName = `${randomUUID()}${ext}`;
-    const dir = path.resolve(process.env.CLINICAL_FILES_DIR || "./private/clinical-files");
+    const rawDir = process.env.CLINICAL_FILES_DIR || "./private/clinical-files";
+    const dir = path.resolve(process.env.NODE_ENV === "production" && !rawDir.startsWith("/tmp") ? "/tmp/clinical-files" : rawDir);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const fullPath = path.join(dir, storedName);
     await writeFile(fullPath, bytes, { flag: "wx", mode: 0o600 });

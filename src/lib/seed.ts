@@ -14,7 +14,18 @@ function damascus(dayOffset: number, hh: number, mm: number) {
 }
 const weekdayOf = (dayOffset: number) => new Date(Date.now() + 3 * 3600e3 + dayOffset * 86400e3).getUTCDay();
 
-export async function seedIfEmpty() {
+const seedGlobal = globalThis as unknown as { __clinicSeedPromise?: Promise<void>; __clinicSeeding?: boolean };
+export function seedIfEmpty(): Promise<void> {
+  // Singleton: instrumentation and the lazy first-query trigger may race.
+  if (!seedGlobal.__clinicSeedPromise) {
+    seedGlobal.__clinicSeeding = true; // db wrapper checks this to avoid re-entry deadlock
+    seedGlobal.__clinicSeedPromise = doSeed()
+      .catch((e) => { seedGlobal.__clinicSeedPromise = undefined; throw e; })
+      .finally(() => { seedGlobal.__clinicSeeding = false; });
+  }
+  return seedGlobal.__clinicSeedPromise;
+}
+async function doSeed() {
   await db.clinicSettings.upsert({
     where: { id: 1 }, update: {},
     create: {
