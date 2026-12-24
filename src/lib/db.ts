@@ -169,7 +169,12 @@ for (const [model, def] of Object.entries(MODELS)) {
 }
 
 const globalForDb = globalThis as unknown as { __clinicDbClient?: Client; __clinicDbReady?: Promise<void> };
-export const client: Client = globalForDb.__clinicDbClient ?? createClient({ url: process.env.DATABASE_URL || "file:./dev.db" });
+// SnapDeploy's container filesystem is read-only except /tmp, so a relative
+// file: database moves to /tmp in production (ephemeral; reseeds on boot).
+const dbUrl = process.env.NODE_ENV === "production"
+  ? (process.env.DATABASE_URL || "file:./dev.db").replace("file:./", "file:/tmp/")
+  : process.env.DATABASE_URL || "file:./dev.db";
+export const client: Client = globalForDb.__clinicDbClient ?? createClient({ url: dbUrl });
 if (process.env.NODE_ENV !== "production") globalForDb.__clinicDbClient = client;
 export const drizzleDb = drizzle(client);
 
