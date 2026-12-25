@@ -10,7 +10,7 @@ export default async function DoctorsPage() {
     <div>
       <h1 className="text-3xl font-bold mb-8">الأطباء</h1>
       <div className="grid lg:grid-cols-3 gap-6">
-        <form action={addDoctor} className="card space-y-4 h-fit">
+        <form action={addDoctor} encType="multipart/form-data" className="card space-y-4 h-fit">
           <h2 className="font-bold text-lg">➕ إضافة طبيب</h2>
           <div><label className="block mb-1 font-semibold">اسم الطبيب</label>
             <input name="name" required className="input" /></div>
@@ -18,6 +18,9 @@ export default async function DoctorsPage() {
             <input name="specialty" required className="input" /></div>
           <div><label className="block mb-1 font-semibold">الهاتف (اختياري)</label>
             <input name="phone" className="input" dir="ltr" /></div>
+          <div><label className="block mb-1 font-semibold">الصورة الشخصية للطبيب (اختياري)</label>
+            <input name="image" type="file" accept="image/jpeg,image/png,image/webp" className="input" />
+            <p className="text-xs text-gray-400 mt-1">JPG أو PNG أو WEBP · حتى 2MB</p></div>
           <div>
             <label className="block mb-1 font-semibold">الخدمات التي يقدمها</label>
             <div className="grid grid-cols-2 gap-2">
@@ -34,12 +37,12 @@ export default async function DoctorsPage() {
           {doctors.map((d) => (
             <div key={d.id} className="card flex items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-teal-100 flex items-center justify-center text-2xl">👨‍⚕️</div>
+                {d.imageUrl ? <img src={d.imageUrl} alt={`د. ${d.name}`} className="doctor-admin-avatar" /> : <div className="doctor-admin-avatar doctor-admin-placeholder">👨‍⚕️</div>}
                 <div>
                   <h3 className="font-bold text-lg">د. {d.name}</h3>
                   <p className="text-gray-500 text-sm">{d.specialty} — {d._count.slots} وقت متاح</p>
                   <div className="flex gap-1 mt-1 flex-wrap">
-                    {d.services.map((s: any) => <span key={s.id} className="bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full text-xs">{s.name}</span>)}
+                    {d.services.map((s) => <span key={s.id} className="bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full text-xs">{s.name}</span>)}
                   </div>
                 </div>
               </div>

@@ -6,7 +6,7 @@ type Msg = { from: "bot" | "user"; text: string };
 export default function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { from: "bot", text: "أهلاً بك! أنا مساعد العيادة الذكي 🤖 احكيلي شو الموعد اللي بدك تحجزه، وبساعدك خطوة بخطوة." },
+    { from: "bot", text: "أهلاً بك في مساعد حجز العيادة 🦷\nللبدء أرسل الرقم 1." },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -61,7 +61,7 @@ export default function ChatWidget() {
           </div>
           <div className="p-2 flex gap-2 border-t">
             <input className="input !py-1" value={input} onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()} placeholder="اكتب رسالتك..." />
+              onKeyDown={(e) => e.key === "Enter" && send()} placeholder="أرسل 1 للبدء..." />
             <button onClick={send} className="btn !px-3">➤</button>
           </div>
         </div>

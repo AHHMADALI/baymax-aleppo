@@ -18,3 +18,18 @@
 - Added upload validation: 15 MB limit, allow-listed MIME types and file signature checks; files are stored outside `public/` with restrictive permissions.
 - Expanded odontogram surface selection to the five dental surfaces (O, M, D, B, L), plus whole tooth.
 - Added patient shortcuts to odontogram, treatment plans and imaging.
+
+
+## 2.4.0 — UI refinement & guided booking
+- Added doctor portrait upload (JPG/PNG/WEBP, 2MB limit) and public doctor portraits.
+- Added first-contact numeric start flow: patients send 1 to begin.
+- Added services shortcut, restart/menu help, and improved AI handling instructions for common Arabic synonyms and typos.
+- Refined dashboard spacing, card density and responsive doctor cards.
+
+
+## 2.5.0 — Security and employee accounts
+- Added database-backed session versioning so staff deactivation and password reset revoke active sessions.
+- Added per-IP/email login throttling with temporary lockout.
+- Added doctor employee role creation and owner-controlled staff password reset.
+- Added CSP and production HSTS alongside existing security headers.
+- Added a PostgreSQL migration for session version and login-attempt records.

@@ -11,8 +11,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     if (!Number.isInteger(id) || id < 1) return new NextResponse("Not found", { status: 404 });
     const record = await db.clinicalFile.findUnique({ where: { id } });
     if (!record) return new NextResponse("Not found", { status: 404 });
-    const rawDir = process.env.CLINICAL_FILES_DIR || "./private/clinical-files";
-    const dir = path.resolve(process.env.NODE_ENV === "production" && !rawDir.startsWith("/tmp") ? "/tmp/clinical-files" : rawDir);
+    const dir = path.resolve(process.env.CLINICAL_FILES_DIR || "./private/clinical-files");
     const filePath = path.join(dir, record.storedName);
     if (path.dirname(filePath) !== dir) return new NextResponse("Not found", { status: 404 });
     const bytes = await readFile(filePath);

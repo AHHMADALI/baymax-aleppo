@@ -11,9 +11,3 @@ coverage/
 
 # Private patient images and medical documents
 /private/
-
-# SQLite database files
-*.db
-*.db-journal
-*.db-wal
-*.db-shm

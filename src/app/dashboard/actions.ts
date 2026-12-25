@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireUser, audit } from "@/lib/auth/session";
 import { clinicDateTime } from "@/lib/time";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 export async function addPatient(formData: FormData) {
   await requireUser(["owner", "admin", "receptionist"]);
@@ -28,17 +31,31 @@ export async function deletePatient(id: number) {
 
 export async function addDoctor(formData: FormData) {
   await requireUser(["owner", "admin", "receptionist"]);
-  const serviceIds = formData.getAll("services").map(Number);
+  const serviceIds = formData.getAll("services").map(Number).filter((id) => Number.isSafeInteger(id) && id > 0);
+  const image = formData.get("image");
+  let imageUrl: string | null = null;
+  if (image instanceof File && image.size > 0) {
+    const allowed = new Map([["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"]]);
+    const extension = allowed.get(image.type);
+    if (!extension || image.size > 2 * 1024 * 1024) throw new Error("صورة الطبيب يجب أن تكون JPG أو PNG أو WEBP وبحجم لا يتجاوز 2MB.");
+    const directory = path.join(process.cwd(), "public", "uploads", "doctors");
+    await mkdir(directory, { recursive: true });
+    const filename = `${randomUUID()}.${extension}`;
+    await writeFile(path.join(directory, filename), Buffer.from(await image.arrayBuffer()));
+    imageUrl = `/uploads/doctors/${filename}`;
+  }
   await db.doctor.create({
     data: {
-      name: String(formData.get("name")),
-      specialty: String(formData.get("specialty")),
-      phone: String(formData.get("phone") || "") || null,
+      name: String(formData.get("name") || "").trim(),
+      specialty: String(formData.get("specialty") || "").trim(),
+      phone: String(formData.get("phone") || "").trim() || null,
+      imageUrl,
       services: { connect: serviceIds.map((id) => ({ id })) },
     },
   });
   await audit("create", "doctor");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/doctors");
+  revalidatePath("/");
 }
 
 export async function deleteDoctor(id: number) {
@@ -142,7 +159,7 @@ export async function generateSlots(formData: FormData) {
     }
   }
   revalidatePath("/dashboard/slots");
-  void created;
+  return created;
 }
 
 export async function deleteSlot(id: number) {

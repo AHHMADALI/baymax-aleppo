@@ -24,7 +24,7 @@ type Rel =
   | { kind: "hasMany"; model: string; fk: string }
   | { kind: "hasOne"; model: string; fk: string }
   | { kind: "m2m"; model: string; join: string; selfKey: string; otherKey: string };
-type ModelDef = { table: string; cols: Record<string, Col>; rels: Record<string, Rel>; uniques?: string[][] };
+type ModelDef = { table: string; pk?: string; cols: Record<string, Col>; rels: Record<string, Rel>; uniques?: string[][] };
 
 const id: Col = { type: "int" };
 const now = () => new Date();
@@ -32,12 +32,12 @@ const now = () => new Date();
 export const MODELS: Record<string, ModelDef> = {
   user: {
     table: "User",
-    cols: { id, name: { type: "text" }, email: { type: "text", unique: true }, passwordHash: { type: "text" }, role: { type: "text", def: "receptionist" }, active: { type: "bool", def: true }, createdAt: { type: "date", def: now }, updatedAt: { type: "date", def: now } },
+    cols: { id, name: { type: "text" }, email: { type: "text", unique: true }, passwordHash: { type: "text" }, role: { type: "text", def: "receptionist" }, active: { type: "bool", def: true }, sessionVersion: { type: "int", def: 0 }, createdAt: { type: "date", def: now }, updatedAt: { type: "date", def: now } },
     rels: { auditLogs: { kind: "hasMany", model: "auditLog", fk: "userId" } },
   },
   doctor: {
     table: "Doctor",
-    cols: { id, name: { type: "text" }, specialty: { type: "text" }, phone: { type: "text", optional: true } },
+    cols: { id, name: { type: "text" }, specialty: { type: "text" }, phone: { type: "text", optional: true }, imageUrl: { type: "text", optional: true } },
     rels: {
       services: { kind: "m2m", model: "service", join: "_DoctorToService", selfKey: "A", otherKey: "B" },
       slots: { kind: "hasMany", model: "slot", fk: "doctorId" },
@@ -133,6 +133,11 @@ export const MODELS: Record<string, ModelDef> = {
     cols: { id, patientId: { type: "int", fk: "Patient", onDelete: "CASCADE" }, category: { type: "text", def: "other" }, originalName: { type: "text" }, storedName: { type: "text", unique: true }, mimeType: { type: "text" }, sizeBytes: { type: "int" }, uploadedBy: { type: "text", optional: true }, createdAt: { type: "date", def: now } },
     rels: { patient: { kind: "belongs", model: "patient", fk: "patientId" } },
   },
+  loginAttempt: {
+    table: "LoginAttempt", pk: "key",
+    cols: { key: { type: "text" }, attempts: { type: "int", def: 0 }, windowStartedAt: { type: "date", def: now }, blockedUntil: { type: "date", optional: true }, updatedAt: { type: "date", def: now } },
+    rels: {},
+  },
 };
 
 /** DDL generated from the metadata above (kept in sync with scripts/init-db.mjs). */
@@ -142,6 +147,7 @@ export function ddlStatements(): string[] {
     const parts: string[] = [];
     for (const [name, col] of Object.entries(def.cols)) {
       if (name === "id") { parts.push(`"id" INTEGER PRIMARY KEY AUTOINCREMENT`); continue; }
+      if (def.pk === name) { parts.push(`"${name}" TEXT PRIMARY KEY`); continue; }
       const sqlType = col.type === "int" || col.type === "bool" ? "INTEGER" : col.type === "float" ? "REAL" : "TEXT";
       let s = `"${name}" ${sqlType}`;
       if (!col.optional) s += " NOT NULL";
@@ -422,12 +428,21 @@ function makeModel(exec: Exec, model: string) {
     const existing = await findFirst({ where: opts.where });
     if (!existing) throw new Error(`Record to update not found (${model}).`);
     const { scalars, nested } = splitData(model, opts.data ?? {});
+    for (const [f, v] of Object.entries(scalars)) {
+      if (v && typeof v === "object" && !(v instanceof Date)) {
+        const o = v as Record<string, number>;
+        if (o.increment != null) scalars[f] = Number(existing[f] ?? 0) + o.increment;
+        else if (o.decrement != null) scalars[f] = Number(existing[f] ?? 0) - o.decrement;
+        else if (o.set !== undefined) scalars[f] = o.set;
+      }
+    }
     if (def.cols.updatedAt && scalars.updatedAt === undefined) scalars.updatedAt = new Date();
-    const fields = Object.keys(scalars).filter((f) => scalars[f] !== undefined);
+    const pk = def.pk ?? "id";
+    const fields = Object.keys(scalars).filter((f) => scalars[f] !== undefined && f !== pk);
     if (fields.length) {
       await exec.execute({
-        sql: `UPDATE ${q(def.table)} SET ${fields.map((f) => `${q(f)} = ?`).join(", ")} WHERE "id" = ?`,
-        args: [...fields.map((f) => toDb(def.cols[f], scalars[f])), existing.id] as never[],
+        sql: `UPDATE ${q(def.table)} SET ${fields.map((f) => `${q(f)} = ?`).join(", ")} WHERE ${q(pk)} = ?`,
+        args: [...fields.map((f) => toDb(def.cols[f], scalars[f])), existing[pk]] as never[],
       });
     }
     for (const [relName, value] of nested) {
@@ -444,7 +459,7 @@ function makeModel(exec: Exec, model: string) {
         }
       }
     }
-    return findFirst({ where: { id: existing.id }, include: opts.include, select: opts.select });
+    return findFirst({ where: { [def.pk ?? "id"]: existing[def.pk ?? "id"] }, include: opts.include, select: opts.select });
   }
   return {
     findMany, findFirst, create, update,
@@ -466,7 +481,7 @@ function makeModel(exec: Exec, model: string) {
       for (const rel of Object.values(def.rels)) {
         if (rel.kind === "m2m") await exec.execute({ sql: `DELETE FROM ${q(rel.join)} WHERE ${q(rel.selfKey)} = ?`, args: [existing.id as never] });
       }
-      await exec.execute({ sql: `DELETE FROM ${q(def.table)} WHERE "id" = ?`, args: [existing.id as never] });
+      await exec.execute({ sql: `DELETE FROM ${q(def.table)} WHERE ${q(def.pk ?? "id")} = ?`, args: [existing[def.pk ?? "id"] as never] });
       return existing;
     },
     async deleteMany(opts: Record<string, any> = {}): Promise<{ count: number }> {
@@ -497,7 +512,7 @@ function makeModel(exec: Exec, model: string) {
     },
     async upsert(opts: Record<string, any>): Promise<any> {
       const existing = await findFirst({ where: opts.where });
-      if (existing) return update({ where: { id: existing.id }, data: opts.update ?? {}, include: opts.include, select: opts.select });
+      if (existing) return update({ where: opts.where, data: opts.update ?? {}, include: opts.include, select: opts.select });
       return create({ data: opts.create ?? {}, include: opts.include, select: opts.select });
     },
   };

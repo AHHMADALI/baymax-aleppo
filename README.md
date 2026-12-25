@@ -1,6 +1,6 @@
-# Dental Clinic OS — إصدار 2.3 (SQLite / Drizzle)
+# Dental Clinic OS — إصدار التطوير 2.2
 
-نظام إدارة وحجز مواعيد لعيادة أسنان، مبني على Next.js 14 وDrizzle ORM + ‎@libsql/client‎ فوق ملف SQLite (`DATABASE_URL=file:./dev.db`)، بدون أي قاعدة بيانات خارجية. طبقة `src/lib/db.ts` توفر واجهة متوافقة مع استدعاءات Prisma الأصلية فوق SQL مُعامَل (parameterized)، فبقيت كل الميزات والواجهة العربية كما هي. مجلد `prisma/` حُذف لتجنب الالتباس؛ نسخة من المخطط الأصلي محفوظة في `docs/legacy-prisma-schema.prisma.txt`، والرجوع إلى Supabase/PostgreSQL لاحقاً ممكن ببيانات اعتماد حقيقية توضع في لوحة الاستضافة فقط (لا تمر عبر المحادثة). هذا الإصدار مبني على آخر أرشيف متاح للمشروع مع الحفاظ على واجهة الموقع والداشبورد ومحرك الحجز الحالي، وإضافة طبقة مصادقة وإدارة أساسية.
+نظام إدارة وحجز مواعيد لعيادة أسنان، مبني على Next.js 14 وPrisma وPostgreSQL (Supabase مناسب كمزوّد PostgreSQL). هذا الإصدار مبني على آخر أرشيف متاح للمشروع مع الحفاظ على واجهة الموقع والداشبورد ومحرك الحجز الحالي، وإضافة طبقة مصادقة وإدارة أساسية.
 
 ## 1) ما الذي تم تطويره؟
 
@@ -18,9 +18,9 @@
 - استمرار صفحات المرضى والأطباء والخدمات والمواعيد والأوقات.
 - منع حذف المريض أو الطبيب أو الخدمة إذا كان مرتبطاً بسجل مواعيد، لحماية السجل التاريخي.
 - تحقق من بيانات الحجز اليدوي والتأكد أن الطبيب يقدم الخدمة.
-- منع تعارض المواعيد للطبيب نفسه داخل معاملة قاعدة بيانات واحدة مع فحص التعارض وقفل الـ Slot.
+- منع تعارض المواعيد للطبيب نفسه باستخدام PostgreSQL transaction advisory lock.
 - تحديث حجز البوت ضمن معاملة واحدة وقفل الـ Slot قبل إنشاء الموعد.
-- حفظ جلسات محادثة الحجز في قاعدة البيانات مع انتهاء صلاحية بعد 30 دقيقة، بدلاً من الاعتماد على ذاكرة السيرفر فقط.
+- حفظ جلسات محادثة الحجز في PostgreSQL مع انتهاء صلاحية بعد 30 دقيقة، بدلاً من الاعتماد على ذاكرة السيرفر فقط.
 - حفظ هوية جلسة زائر الموقع محلياً ليستطيع متابعة المحادثة بعد تحديث الصفحة.
 
 ### لوحة الإدارة والتصميم
@@ -43,7 +43,7 @@
 
 القرار المعتمد لهذا المنتج هو نسخة مستقلة لكل عيادة:
 - مشروع استضافة مستقل.
-- قاعدة بيانات مستقلة لكل عيادة (ملف SQLite أو Turso).
+- قاعدة PostgreSQL مستقلة.
 - دومين مستقل.
 - إعدادات وهوية مستقلة لكل نشر.
 
@@ -52,25 +52,33 @@
 ## 3) المتطلبات
 
 - Node.js 20 LTS أو أحدث.
-- لا حاجة لقاعدة بيانات خارجية: SQLite مدمج عبر libSQL. لاحقاً يمكن وضع رابط Turso (`libsql://...`) في `DATABASE_URL` للاستمرارية.
+- PostgreSQL 14+ (يمكن استخدام Supabase PostgreSQL).
 - حساب استضافة يدعم Next.js وبيئة Node.js.
 - دومين HTTPS في الإنتاج.
 
 ## 4) التشغيل لأول مرة
 
 1. فك ضغط المشروع.
-2. انسخ `.env.example` إلى `.env` وعدّل `AUTH_SECRET` (على Linux/macOS: `openssl rand -base64 48`) وبيانات المالك `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-3. نفّذ:
+2. انسخ `.env.example` إلى `.env`.
+3. أنشئ مشروع PostgreSQL مستقل للعيادة في Supabase أو مزود آخر.
+4. ضع عنوان الاتصال pooled في `DATABASE_URL` وعنوان الاتصال المباشر في `DIRECT_URL`.
+5. أنشئ قيمة عشوائية طويلة لـ `AUTH_SECRET` (على Linux/macOS: `openssl rand -base64 48`).
+6. أدخل بيانات المالك الأول في `ADMIN_NAME` و`ADMIN_EMAIL` و`ADMIN_PASSWORD`؛ كلمة المرور يجب ألا تقل عن 12 محرفاً.
+7. نفّذ:
 
 ```bash
-npm install --no-audit --ignore-scripts
+npm install
+npx prisma generate
+npm run db:deploy
+npx prisma db seed
+npm run admin:create
 npm run build
 npm run start
 ```
 
-عند إقلاع السيرفر (`src/instrumentation.ts` + `src/lib/seed.ts`) تُنشأ الجداول إن لم توجد، وتُزرع إعدادات العيادة وأوقات الدوام وحساب المالك وبيانات تجريبية (أطباء/خدمات/مرضى/مواعيد) وأوقات حجز لسبعة أيام قادمة إن كانت القاعدة فارغة. لذلك يعمل النظام مباشرة حتى على استضافة ذات قرص مؤقت (ephemeral) — لكن البيانات تُعاد زراعتها عند كل إعادة تشغيل للحاوية، فلا تعتمد عليه لبيانات حقيقية قبل ربط قاعدة دائمة (Turso أو قرص ثابت).
-للتطوير المحلي: `npm run db:init` مرة واحدة ثم `npm run dev`.
-حساب الدخول التجريبي الافتراضي: `owner@baymax.local` / `BaymaxDemo2026!` — غيّره فوراً في أي نشر حقيقي (`npm run admin:create` بعد تعديل متغيرات البيئة).
+للتطوير المحلي استخدم `npm run dev` بدلاً من `npm run start`.
+
+> لا تشغّل `prisma db push` فوق قاعدة بيانات فيها بيانات إنتاج. استخدم ملفات migrations، وخذ نسخة احتياطية قبل أي ترحيل.
 
 ## 5) إعداد Telegram وWhatsApp
 
@@ -96,11 +104,20 @@ npm run start
 - `NEXT_PUBLIC_BACKGROUND_COLOR`
 - `NEXT_PUBLIC_CLINIC_TIMEZONE`
 
-اسم العيادة والوصف والشعار والألوان والخلفية يتم التحكم بها أنت من متغيرات البيئة وملف الإعدادات فقط، ولا توجد واجهة للعميل لتغيير الهوية. رقم الهاتف والعنوان ورابط الخريطة والمنطقة الزمنية وساعات الدوام تُدار من لوحة الإدارة. لا تضع `AUTH_SECRET` أو مفاتيح Twilio أو Telegram ضمن `NEXT_PUBLIC_*` أو ضمن كود الواجهة.
+اسم العيادة والوصف والشعار والألوان والخلفية يتم التحكم بها أنت من متغيرات البيئة وملف الإعدادات فقط، ولا توجد واجهة للعميل لتغيير الهوية. رقم الهاتف والعنوان ورابط الخريطة والمنطقة الزمنية وساعات الدوام تُدار من لوحة الإدارة. لا تضع `AUTH_SECRET` أو مفاتيح Supabase أو Twilio أو Telegram ضمن `NEXT_PUBLIC_*` أو ضمن كود الواجهة.
 
-## 7) قاعدة البيانات
+## 7) قاعدة البيانات وترحيل النسخة القديمة
 
-القاعدة ملف SQLite واحد (`dev.db` افتراضياً) عبر Drizzle + ‎@libsql/client‎. التواريخ تُحفظ نص ISO وتُرجع كـ `Date`، والقيم المنطقية 0/1. أقفال PostgreSQL الاستشارية (`pg_advisory_xact_lock`) أصبحت بلا أثر لأن SQLite كاتب-واحد والمعاملة + فحص تعارض المواعيد يوفران الضمان نفسه. للنسخ الاحتياطي انسخ ملف `dev.db` ومجلد `private/clinical-files` معاً. للاستمرارية على استضافة مؤقتة القرص، ضع رابط Turso في `DATABASE_URL`.
+النسخة السابقة كانت تستخدم SQLite. هذا الإصدار يستخدم PostgreSQL. لا يمكن تغيير `provider` فقط ثم توقع انتقال البيانات تلقائياً.
+
+إذا كانت لديك بيانات فعلية في ملف SQLite القديم:
+1. احتفظ بنسخة أصلية من مجلد المشروع وقاعدة SQLite.
+2. لا تحذف ملف قاعدة البيانات القديمة.
+3. صدّر البيانات من SQLite، ثم حوّلها واستوردها إلى PostgreSQL مع الحفاظ على العلاقات ومعرّفات السجلات.
+4. تحقق من عدد المرضى والأطباء والخدمات والمواعيد والأوقات، ومن عدم وجود مواعيد مكررة.
+5. اختبر نسخة Staging قبل تحويل الدومين للإنتاج.
+
+أرشيف المشروع الذي تم استلامه هنا لم يتضمن ملف قاعدة بيانات SQLite فعلياً، لذلك لم أرفق ترحيلاً تلقائياً لبيانات غير موجودة.
 
 ## 8) ملاحظات أمنية وتشغيلية قبل البيع
 
@@ -124,20 +141,19 @@ npm run start
 - `src/app/dashboard/team/` — إدارة حسابات الفريق.
 - `src/app/dashboard/audit/` — سجل العمليات.
 - `src/lib/booking.ts` — محرك الحجز الموحد.
-- `src/lib/db.ts` — طبقة قاعدة البيانات (Drizzle/libSQL + واجهة متوافقة مع Prisma).
-- `scripts/init-db.mjs` — إنشاء الجداول والزرع التجريبي.
-- `scripts/create-admin.mjs` — إنشاء/إعادة تعيين حساب المالك.
-- `docs/legacy-prisma-schema.prisma.txt` — نسخة المخطط الأصلي (مرجع فقط).
+- `prisma/schema.prisma` — مخطط PostgreSQL.
+- `prisma/migrations/` — ترحيل قاعدة البيانات.
+- `scripts/create-admin.ts` — إنشاء حساب المالك الأول.
 
 ---
 
-**الإصدار:** 2.3.0  
-**قاعدة البيانات:** SQLite عبر Drizzle + ‎@libsql/client‎  
+**الإصدار:** 2.2.0-dev  
+**قاعدة البيانات:** PostgreSQL  
 **الواجهة:** Next.js 14 + React 18  
 **المصادقة:** JWT HttpOnly Cookie + bcrypt
 
 ## Dental chart (v2.1)
-The dashboard now includes `/dashboard/dental-chart`: an interactive 2D FDI odontogram for permanent and primary teeth. Select a patient, select a tooth, and record a finding, surface, status, and clinician note. Each entry is stored in the patient-linked clinical history. Tables are created automatically on server start. Only owner, admin, and doctor roles can create or delete dental findings. The diagram is a documentation aid and must not be treated as an automated diagnosis.
+The dashboard now includes `/dashboard/dental-chart`: an interactive 2D FDI odontogram for permanent and primary teeth. Select a patient, select a tooth, and record a finding, surface, status, and clinician note. Each entry is stored in the patient-linked clinical history. Apply the new migration with `npm run db:deploy` before using this feature. Only owner, admin, and doctor roles can create or delete dental findings. The diagram is a documentation aid and must not be treated as an automated diagnosis.
 
 ## Dental product gap analysis
 See `docs/DENTAL_FEATURE_ROADMAP.md` for a benchmark-based feature audit and prioritized roadmap covering periodontal charting, treatment plans, clinical notes, medical history, X-ray/image storage, prescriptions, consent, patient portal, reminders, billing, inventory and clinic operations. Clinical findings are intentionally not hard-deleted in this version; future corrections should be implemented as auditable amendments.
@@ -164,8 +180,26 @@ See `docs/DENTAL_FEATURE_ROADMAP.md` for a benchmark-based feature audit and pri
 ## Clinical essentials (v2.3)
 - Treatment plans are available at `/dashboard/treatment-plans` and are restricted to owner/admin/doctor roles. Each procedure stores its tooth, surface, fee, dentist, planned sessions, completed sessions and status.
 - Patient images and PDFs are available at `/dashboard/imaging`. Uploads are restricted to owner/admin/doctor, limited to 15 MB, signature-checked, and stored outside `public/`.
-- Set `CLINICAL_FILES_DIR` to a persistent private directory on the clinic server. Back up this directory together with the SQLite database file; database backups alone do not contain the uploaded images. Do not deploy local-disk storage to an ephemeral/serverless filesystem.
+- Set `CLINICAL_FILES_DIR` to a persistent private directory on the clinic server. Back up this directory together with PostgreSQL; database backups alone do not contain the uploaded images. Do not deploy local-disk storage to an ephemeral/serverless filesystem.
 - The five odontogram surfaces are O (occlusal), M (mesial), D (distal), B (buccal) and L (lingual/palatal), plus whole tooth. A clinician must verify every finding.
 
-### Database setup
-No migration step: on server start (`src/instrumentation.ts`) all tables are created and demo data is seeded if the database is empty; `scripts/init-db.mjs` does the same for local runs.
+### Apply the new database migration
+After backing up the PostgreSQL database, run `npx prisma migrate deploy` and then `npx prisma generate`. Existing patient, appointment and booking records are not rewritten by this migration.
+
+
+## Security baseline (v2.5)
+
+- Every clinic deployment has its own database, domain, environment secrets, and employee accounts. Do not share a database between clinics.
+- Each employee has an individual account. Roles are `owner`, `admin`, `receptionist`, and `doctor`. Server actions and protected routes must enforce permissions; hiding UI controls is not authorization.
+- Sessions are signed, HTTP-only, SameSite=Lax cookies. `sessionVersion` is checked against the database on every server-side session read. Deactivating an employee or resetting their password increments it and invalidates their existing sessions.
+- Login attempts are limited to six failures per 15-minute window for an IP/email pair, followed by a 15-minute block. Configure the reverse proxy to overwrite `X-Forwarded-For`; do not trust client-supplied forwarding headers directly.
+- Security headers include CSP, frame protection, MIME sniffing protection, referrer policy, permissions policy, and HSTS in production. Review CSP if adding external scripts, fonts, analytics, or image hosts.
+- Secrets must remain in server-only environment variables. Never commit `.env` files or expose private clinical uploads under `public/`.
+
+### Apply the security migration
+
+Back up PostgreSQL first, then run `npx prisma migrate deploy` and `npx prisma generate`. Verify the migration on a staging database before production.
+
+### Important verification limits
+
+This source update is a security-hardening pass, not a penetration-test certificate. Before production, run dependency audit, Prisma validation, a production build, and manual authorization tests for every role and every API/Server Action. Verify TLS and proxy header configuration at the hosting layer.

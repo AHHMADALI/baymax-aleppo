@@ -1,0 +1,202 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL"); directUrl = env("DIRECT_URL") }
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("receptionist") // owner | admin | receptionist | doctor
+  active       Boolean  @default(true)
+  sessionVersion Int    @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  auditLogs    AuditLog[]
+}
+model Doctor {
+  id        Int      @id @default(autoincrement())
+  name      String
+  specialty String
+  phone     String?
+  imageUrl  String?
+  services  Service[]
+  slots     Slot[]
+  appointments Appointment[]
+  treatmentItems TreatmentPlanItem[]
+}
+model Service {
+  id          Int      @id @default(autoincrement())
+  name        String
+  durationMin Int      @default(30)
+  price       Float    @default(0)
+  doctors     Doctor[]
+  appointments Appointment[]
+}
+model Patient {
+  id     Int    @id @default(autoincrement())
+  name   String
+  phone  String @unique
+  notes  String?
+  createdAt DateTime @default(now())
+  appointments Appointment[]
+  dentalFindings DentalFinding[]
+  treatmentPlans TreatmentPlan[]
+  clinicalFiles ClinicalFile[]
+}
+model Slot {
+  id       Int      @id @default(autoincrement())
+  doctorId Int
+  doctor   Doctor   @relation(fields: [doctorId], references: [id])
+  dateTime DateTime
+  booked   Boolean  @default(false)
+  appointment Appointment?
+  @@unique([doctorId, dateTime])
+}
+model Appointment {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  patient   Patient  @relation(fields: [patientId], references: [id])
+  doctorId  Int
+  doctor    Doctor   @relation(fields: [doctorId], references: [id])
+  serviceId Int
+  service   Service  @relation(fields: [serviceId], references: [id])
+  slotId    Int?     @unique
+  slot      Slot?    @relation(fields: [slotId], references: [id])
+  dateTime  DateTime
+  status    String   @default("confirmed")
+  channel   String   @default("dashboard")
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([dateTime, status])
+  @@index([patientId])
+  @@index([doctorId, dateTime])
+}
+model ClinicSettings {
+  id          Int      @id @default(1)
+  clinicName  String   @default("عيادة الشفاء")
+  tagline     String   @default("رعاية متكاملة لابتسامتك")
+  phone       String   @default("")
+  address     String   @default("")
+  mapUrl      String   @default("")
+  logoUrl     String   @default("")
+  timezone    String   @default("Asia/Damascus")
+  currency    String   @default("USD")
+  updatedAt   DateTime @updatedAt
+}
+model WorkingHour {
+  id        Int     @id @default(autoincrement())
+  weekday   Int     @unique
+  isOpen    Boolean @default(true)
+  startTime String  @default("09:00")
+  endTime   String  @default("17:00")
+  breakFrom String?
+  breakTo   String?
+}
+model Holiday {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @unique
+  title     String   @default("عطلة")
+}
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+model Notification {
+  id        Int      @id @default(autoincrement())
+  title     String
+  body      String
+  type      String   @default("info")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model BookingSession {
+  id        Int      @id @default(autoincrement())
+  sessionKey String  @unique
+  payload   String
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+  @@index([expiresAt])
+}
+
+model DentalFinding {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  toothNumber Int
+  condition   String
+  surface     String   @default("all")
+  status      String   @default("observed")
+  notes       String?
+  recordedBy  String?
+  createdAt   DateTime @default(now())
+  @@index([patientId, toothNumber, createdAt])
+}
+
+
+model TreatmentPlan {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  title     String   @default("الخطة العلاجية")
+  status    String   @default("active") // active | completed | cancelled
+  notes     String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items     TreatmentPlanItem[]
+  @@index([patientId, createdAt])
+}
+
+model TreatmentPlanItem {
+  id               Int           @id @default(autoincrement())
+  planId           Int
+  plan             TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  toothNumber      Int
+  surfaces         String        @default("all") // O,M,D,B,L or all; comma separated for multiple surfaces
+  procedureName    String
+  price            Float         @default(0)
+  doctorId         Int?
+  doctor           Doctor?       @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  sessionsPlanned  Int           @default(1)
+  sessionsCompleted Int          @default(0)
+  status           String        @default("planned") // planned | in_progress | completed | cancelled
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  @@index([planId, status])
+  @@index([doctorId])
+}
+
+model ClinicalFile {
+  id           Int      @id @default(autoincrement())
+  patientId    Int
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  category     String   @default("other") // panoramic | xray | intraoral | document | other
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+  @@index([patientId, createdAt])
+}
+
+
+model LoginAttempt {
+  key             String   @id
+  attempts        Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  blockedUntil    DateTime?
+  updatedAt       DateTime @updatedAt
+  @@index([blockedUntil])
+}

@@ -110,3 +110,17 @@ tbody tr:hover{background:#fbfdfc}
 .settings-hours{max-width:850px;margin-top:20px}.settings-hours h2{margin:0 0 18px}.working-hour-row{display:grid;grid-template-columns:1fr .8fr 1fr 1fr;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf2f0}.working-hour-row>b{font-size:12px}.working-hour-row label{display:grid;gap:5px;font-size:10px}.working-hour-row .input{min-height:38px;padding:7px}.hour-toggle{display:flex!important;align-items:center}.settings-hours .btn{margin-top:18px}@media(max-width:680px){.working-hour-row{grid-template-columns:1fr 1fr}.working-hour-row>b{grid-column:span 2}}
 .staff-actions{display:flex;align-items:center;gap:10px}.staff-toggle{border:1px solid #e4ece9;background:#fff;border-radius:8px;padding:6px 9px;font-size:10px;color:#536b68;cursor:pointer}
 .brand-image{width:44px;height:44px;object-fit:contain;border-radius:12px;background:#fff}.brand-lockup .brand-image{width:42px;height:42px}
+
+/* v2.4 visual refinement */
+:root{--paper:#f6f8f7;--line:#e7eeeb;--shadow:0 8px 26px rgba(25,65,66,.055)}
+.card{border-radius:16px;padding:19px;box-shadow:0 3px 15px rgba(27,65,66,.025)}
+.dashboard-content{max-width:1450px;padding:28px 32px}
+.dashboard-topbar{height:74px;padding:0 32px}
+.dashboard-content h1{font-size:23px}
+.side-link{height:44px;border-radius:10px}
+.service-card,.doctor-card{border-radius:15px}
+.doctor-photo{object-fit:cover;display:block}
+.doctor-admin-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:15px;object-fit:cover;border:1px solid #e3eeea}
+.doctor-admin-placeholder{display:grid;place-items:center;background:#e6f2ee;color:#287e73;font-size:23px}
+.doctor-card{min-height:88px}
+@media(max-width:680px){.dashboard-content{padding:20px 14px}.dashboard-topbar{height:62px;padding:0 15px}.card{padding:15px}.doctor-admin-avatar{width:48px;height:48px;flex-basis:48px}.public-section{padding-top:46px;padding-bottom:46px}.hero-inner{min-height:auto}.doctor-card{min-height:76px}}
