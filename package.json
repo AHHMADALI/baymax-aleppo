@@ -22,7 +22,8 @@
     "zod": "^3.23.8",
     "date-fns-tz": "^3.2.0",
     "drizzle-orm": "^0.44.0",
-    "@libsql/client": "^0.15.0"
+    "@libsql/client": "^0.15.0",
+    "date-fns": "^3.6.0"
   },
   "devDependencies": {
     "@types/node": "^20",
